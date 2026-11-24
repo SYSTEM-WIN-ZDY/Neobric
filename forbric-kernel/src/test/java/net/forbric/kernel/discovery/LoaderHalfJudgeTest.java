@@ -13,6 +13,7 @@ import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 
@@ -491,6 +492,23 @@ class LoaderHalfJudgeTest {
 		assertTrue(verdict.refused(), verdict.describe());
 		assertTrue(verdict.half(LoaderKind.FABRIC).orElseThrow().reason().startsWith("fabric.mod.json cannot be read"),
 				verdict.describe());
+	}
+
+	/** Discovery already has the jar open for its manifests; judging that handle must be the same verdict as reopening. */
+	@Test void judgingAnAlreadyOpenJarAnswersTheSameAsReopeningIt(@TempDir Path work) throws Exception {
+		Path jar = work.resolve("both.jar");
+		jar().forgeToml("onlyforge", "Only Forge")
+				.fabricJson("both", "[{\"value\":\"example.Both\"}]", null)
+				.put("example/Both.class", plain("example/Both", MAIN, true))
+				.write(jar);
+		LoaderHalfJudge.Verdict fromPath = LoaderHalfJudge.judge(jar);
+		LoaderHalfJudge.Verdict fromOpen;
+		try (java.util.jar.JarFile open = new java.util.jar.JarFile(jar.toFile())) {
+			fromOpen = LoaderHalfJudge.judge(open, jar);
+		}
+		assertEquals(fromPath.describe(), fromOpen.describe(), fromPath.describe());
+		assertEquals(fromPath.refused(), fromOpen.refused());
+		assertEquals(fromPath.usableFamilies(), fromOpen.usableFamilies());
 	}
 
 	@Test void aJarWithNoManifestDeclaresNothingAndIsNotRefused() throws Exception {

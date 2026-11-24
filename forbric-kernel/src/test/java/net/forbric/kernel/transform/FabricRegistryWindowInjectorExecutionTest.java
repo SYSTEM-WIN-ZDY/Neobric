@@ -6,8 +6,11 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -47,12 +50,15 @@ class FabricRegistryWindowInjectorExecutionTest {
 
 					import java.util.IdentityHashMap;
 					import java.util.Iterator;
-					import java.util.LinkedHashMap;
 					import java.util.Map;
+					import java.util.concurrent.ConcurrentHashMap;
+					import java.util.concurrent.atomic.AtomicInteger;
 					import net.minecraft.resources.ResourceKey;
 
 					public class MappedRegistry<T> implements Registry<T> {
-						private final Map<String, T> byLocation = new LinkedHashMap<>();
+						/** How many times the window actually reopened this base; two racing writers must reopen it once. */
+						public static final AtomicInteger UNFREEZES = new AtomicInteger();
+						private final Map<String, T> byLocation = new ConcurrentHashMap<>();
 						private boolean frozen;
 						private Map<T, String> unregisteredIntrusiveHolders;
 						private String name = "test:registry";
@@ -93,6 +99,7 @@ class FabricRegistryWindowInjectorExecutionTest {
 						}
 
 						public void unfreeze(boolean clearTags) {
+							UNFREEZES.incrementAndGet();
 							this.frozen = false;
 						}
 
@@ -219,6 +226,32 @@ class FabricRegistryWindowInjectorExecutionTest {
 		Object shippedRoot = InjectorExecution.getStatic(frozenBuiltIns(shipped), "REGISTRY");
 		assertTrue(frozenFailure(shipped, shippedRoot, "wover:wover/biome_codec").startsWith("Registry is already frozen"),
 				"premise: without the injector the root refuses the early write");
+	}
+
+	/** Two class initialisers woken on different threads can write the same frozen built-in registry at once. */
+	@Test void twoWritersReopenTheSameRegistryOnce(@TempDir Path work) throws Throwable {
+		FabricRegistryWindow.resetForTests(() -> true);
+		ClassLoader loader = withInjected(compile(work));
+		Object registry = InjectorExecution.getStatic(frozenBuiltIns(loader), "STRUCTURE_TYPE");
+		@SuppressWarnings("unchecked") AtomicInteger unfreezes = (AtomicInteger) InjectorExecution.getStatic(loader.loadClass(MAPPED), "UNFREEZES");
+		unfreezes.set(0);
+
+		List<Throwable> failures = java.util.Collections.synchronizedList(new ArrayList<>());
+		List<Thread> threads = new ArrayList<>();
+		for (String location : List.of("wover:first", "wover:second")) {
+			Thread thread = new Thread(() -> {
+				try { register(loader, registry, location); }
+				catch (Throwable t) { failures.add(t); }
+			}, "early-" + location);
+			threads.add(thread);
+			thread.start();
+		}
+		for (Thread thread : threads) thread.join();
+
+		assertEquals(List.of(), failures, failures.toString());
+		assertEquals(true, InjectorExecution.invoke(registry, "contains", "wover:first"));
+		assertEquals(true, InjectorExecution.invoke(registry, "contains", "wover:second"));
+		assertEquals(1, unfreezes.get(), "both writers were admitted through one reopen, not two");
 	}
 
 	/**

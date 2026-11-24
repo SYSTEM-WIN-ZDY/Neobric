@@ -78,6 +78,14 @@ final class Http {
 	 */
 	private static final long STALL_SECONDS = 30;
 
+	/**
+	 * How long to wait for a server to say anything at all. {@code connectTimeout} bounds only the TCP/TLS
+	 * handshake and the stall watchdog in {@link #copy} starts only once there is a body to read; between them
+	 * sat an unbounded wait for response headers (an established connection that never answers). This bounds
+	 * the wait for HEADERS only — the body arrives as a stream, so a slow large download is not on this clock.
+	 */
+	private static final long HEADER_SECONDS = Math.max(1L, Long.getLong("forbric.httpHeaderTimeoutSeconds", 45L));
+
 	private final HttpClient http;
 	private final Consumer<String> log;
 
@@ -98,7 +106,7 @@ final class Http {
 		IOException last = null;
 		for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
 			try {
-				HttpResponse<byte[]> r = send(HttpRequest.newBuilder(URI.create(url)).GET().build(),
+				HttpResponse<byte[]> r = send(request(url).build(),
 						HttpResponse.BodyHandlers.ofByteArray());
 				if (r.statusCode() != 200) throw new IOException("HTTP " + r.statusCode() + " for " + url);
 				return r.body();
@@ -178,6 +186,11 @@ final class Http {
 		return stream(url, dest) == 200;
 	}
 
+	/** Every request, with the header-wait bounded. See {@link #HEADER_SECONDS}. */
+	private static HttpRequest.Builder request(String url) {
+		return HttpRequest.newBuilder(URI.create(url)).GET().timeout(Duration.ofSeconds(HEADER_SECONDS));
+	}
+
 	/**
 	 * The one download primitive: stream a body to {@code dest}, reporting progress as it goes, and returning
 	 * the HTTP status. A non-200 removes the partial file and is NOT retried -- the server answered, and
@@ -203,7 +216,7 @@ final class Http {
 	private int streamOnce(String url, Path dest) throws IOException {
 		String name = fileName(url);
 		info(PROGRESS + "  " + name + "  connecting...");
-		HttpResponse<InputStream> r = send(HttpRequest.newBuilder(URI.create(url)).GET().build(),
+		HttpResponse<InputStream> r = send(request(url).build(),
 				HttpResponse.BodyHandlers.ofInputStream());
 		long done = 0;
 		try (InputStream in = r.body()) {

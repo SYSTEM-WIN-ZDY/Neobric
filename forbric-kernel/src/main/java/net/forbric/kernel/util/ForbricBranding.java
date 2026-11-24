@@ -81,6 +81,9 @@ public final class ForbricBranding {
 		String path = location.getPath();
 		String file = path.substring(path.lastIndexOf('/') + 1);
 		Matcher m = KERNEL_JAR.matcher(file);
-		return m.matches() ? java.net.URLDecoder.decode(m.group(1), java.nio.charset.StandardCharsets.UTF_8) : null;
+		// URLDecoder decodes '%20' but also turns a literal '+' into a space. A version like 1.0+build is a legal
+		// Maven file name and URL paths leave '+' alone, so protect it before decoding the percent escapes.
+		return m.matches() ? java.net.URLDecoder.decode(m.group(1).replace("+", "%2B"),
+				java.nio.charset.StandardCharsets.UTF_8) : null;
 	}
 }

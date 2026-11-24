@@ -34,8 +34,12 @@ def normalize(message, root=None, home=None):
     if text.startswith(JUNIT_PREFIX):
         text = text[len(JUNIT_PREFIX):]
     for path, name in ((root, '$ROOT'), (home, '~')):
-        if path:
-            text = text.replace(str(path).rstrip('/\\'), name)
+        if not path:
+            continue
+        key = str(path).rstrip('/\\')
+        # str.replace('', ...) inserts the replacement between every character. A root of '/' rstrips to ''.
+        if key:
+            text = text.replace(key, name)
     text = re.sub(r'\s+', ' ', text).strip()
     return text[:200] if text else CLASS_LEVEL
 

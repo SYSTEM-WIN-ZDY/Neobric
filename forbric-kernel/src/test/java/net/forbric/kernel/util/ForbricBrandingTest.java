@@ -22,6 +22,11 @@ class ForbricBrandingTest {
 		assertEquals("0.3.2-beta2", ForbricBranding.versionFrom(" 0.3.2-beta2 ", installed));
 	}
 
+	@Test void aPlusInAVersionIsNotDecodedAsASpace() throws Exception {
+		URL installed = new URL("file:/x/forbric-kernel-0.3.1+build.5.jar");
+		assertEquals("0.3.1+build.5", ForbricBranding.versionFrom(null, installed));
+	}
+
 	@Test void classDirectoriesAndForeignJarsTellNothing() throws Exception {
 		assertNull(ForbricBranding.versionFrom(null, new URL("file:/repo/forbric-kernel/build/classes/java/main/")));
 		assertNull(ForbricBranding.versionFrom(null, new URL("file:/x/some-other.jar")));

@@ -245,6 +245,14 @@ public final class LoaderHalfJudge {
 	}
 
 	/**
+	 * Judges a jar whose archive is already open: the caller's {@link java.util.jar.JarFile} is reused instead of
+	 * reopening and rescanning every entry. The answer is byte-for-byte the one {@link #judge(Path)} gives.
+	 */
+	public static Verdict judge(java.util.jar.JarFile jar, Path path) throws IOException {
+		return judge(String.valueOf(path.getFileName()), read(jar, 0));
+	}
+
+	/**
 	 * Judges a jar given as bytes; {@code name} is only what the verdict calls it. Throws only when the bytes are not
 	 * a zip at all — a jar whose manifests or classes are broken is still judged, half by half.
 	 */
@@ -677,14 +685,20 @@ public final class LoaderHalfJudge {
 
 	/** Reads a jar given as a file: through {@link ZipFile}, which reads every entry layout a loader accepts. */
 	private static Contents read(Path jar, int depth) throws IOException {
+		try (ZipFile zip = new ZipFile(jar.toFile())) {
+			return read(zip, depth);
+		}
+	}
+
+	/** Reads an ALREADY open archive. Discovery has the jar open for its own manifests; judging it again from disk
+	 * walked every class a second time. The same entries and the same rules are used either way. */
+	private static Contents read(ZipFile zip, int depth) throws IOException {
 		Contents contents = new Contents();
 		List<byte[]> nested = new ArrayList<>();
-		try (ZipFile zip = new ZipFile(jar.toFile())) {
-			for (var entries = zip.entries(); entries.hasMoreElements(); ) {
-				ZipEntry entry = entries.nextElement();
-				try (InputStream in = zip.getInputStream(entry)) {
-					accept(contents, entry, in, nested, depth);
-				}
+		for (var entries = zip.entries(); entries.hasMoreElements(); ) {
+			ZipEntry entry = entries.nextElement();
+			try (InputStream in = zip.getInputStream(entry)) {
+				accept(contents, entry, in, nested, depth);
 			}
 		}
 		return withNested(contents, nested, depth);

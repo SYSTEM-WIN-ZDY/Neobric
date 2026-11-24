@@ -463,7 +463,8 @@ class DependencyDialogTest {
 		Files.createDirectories(home.resolve("bin/java"));
 		String log = withJavaHome(home, () -> assertEquals(DependencyDialogMain.UNSHOWN, DependencyDialog.confirm(confirmation())));
 		assertTrue(log.contains("the confirmation window cannot be shown here: its process could not be started"), log);
-		assertTrue(log.contains("13") && log.contains("Permission denied"), "the failure the issue reported: " + log);
+		// The OS localises "Permission denied"; the errno and the number the issue reported do not move with the locale.
+		assertTrue(log.contains("error: 13"), "the failure the issue reported: " + log);
 
 		// Remembered for the launch's later boundaries: the real java is back, and still nothing is forked.
 		String again = withJavaHome(Path.of(System.getProperty("java.home")), () ->

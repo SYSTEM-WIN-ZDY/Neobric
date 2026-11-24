@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.CountDownLatch;
 
 import net.forbric.api.Ecosystem;
 import net.forbric.api.ForeignType;
@@ -60,7 +61,8 @@ public final class PayloadInterop {
 	private static final String CLIENTBOUND_CUSTOM_PAYLOAD_PACKET = "net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket";
 	private static final String SERVERBOUND_CUSTOM_PAYLOAD_PACKET = "net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket";
 	private static final String FORBRIC_MIRROR_VERSION = "forbric-bridge";
-	private static final Map<ClassLoader, Boolean> MIRRORED_LOADERS = Collections.synchronizedMap(new WeakHashMap<>());
+	/** One latch per loader: created by the thread that claims the work, released when the mirroring actually ends. */
+	private static final Map<ClassLoader, CountDownLatch> MIRRORED_LOADERS = Collections.synchronizedMap(new WeakHashMap<>());
 
 	private PayloadInterop() {
 	}
@@ -75,11 +77,27 @@ public final class PayloadInterop {
 		// read costs one extra trip down the slow path, which is idempotent.
 		if (loader == mirroredLoader) return;
 
+		CountDownLatch latch;
+		boolean owner = false;
 		synchronized (MIRRORED_LOADERS) {
-			if (MIRRORED_LOADERS.putIfAbsent(loader, Boolean.TRUE) != null) {
-				mirroredLoader = loader;
-				return;
+			latch = MIRRORED_LOADERS.get(loader);
+			if (latch == null) {
+				latch = new CountDownLatch(1);
+				MIRRORED_LOADERS.put(loader, latch);
+				owner = true;
 			}
+		}
+		if (!owner) {
+			// Another thread is still registering payloads. Returning here would put a half-mirrored registry on a
+			// packet path, where a codec or channel registered by the first thread would not be visible yet.
+			try {
+				latch.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+				Caught.expected(e);
+			}
+			mirroredLoader = loader;
+			return;
 		}
 
 		try {
@@ -87,10 +105,10 @@ public final class PayloadInterop {
 		} catch (Throwable t) {
 			Caught.warn(t, "[Forbric] could not bootstrap custom-payload mirrors");
 		} finally {
-			// Published even when the mirroring threw: the map already says "done for this loader", so the fast
-			// path and the slow path must agree, or every later packet pays the monitor for a retry that the map
-			// will refuse anyway.
+			// Published even when the mirroring threw: every later packet must agree that this loader is done, or
+			// it would pay the monitor for a retry the map will refuse anyway. Release the waiters last.
 			mirroredLoader = loader;
+			latch.countDown();
 		}
 	}
 
@@ -979,9 +997,8 @@ public final class PayloadInterop {
 
 	private static Object neoBuiltinCodec(Class<?> registry, Object id) {
 		try {
-			Field builtinsField = findField(registry, "BUILTIN_PAYLOADS");
+			Field builtinsField = builtinPayloadsField(registry);
 			if (builtinsField == null) return null;
-			builtinsField.setAccessible(true);
 			Object builtins = builtinsField.get(null);
 			return builtins instanceof Map<?, ?> map ? map.get(id) : null;
 		} catch (ReflectiveOperationException | RuntimeException e) {
@@ -989,6 +1006,20 @@ public final class PayloadInterop {
 			return null;
 		}
 	}
+
+	/** The built-in codec map's field, resolved once per registry class rather than once per packet. */
+	static Field builtinPayloadsField(Class<?> registry) {
+		return BUILTIN_PAYLOADS_FIELD.get(registry);
+	}
+
+	private static final ClassValue<Field> BUILTIN_PAYLOADS_FIELD = new ClassValue<>() {
+		@Override
+		protected Field computeValue(Class<?> type) {
+			Field field = findField(type, "BUILTIN_PAYLOADS");
+			if (field != null) field.setAccessible(true);
+			return field;
+		}
+	};
 
 	private static Object fallbackCodec(Object fallback, Object id) {
 		if (fallback == null) return null;

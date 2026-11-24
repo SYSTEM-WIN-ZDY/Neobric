@@ -135,7 +135,7 @@ public final class KernelDispatch {
 				@Override
 				public org.objectweb.asm.MethodVisitor visitMethod(int access, String method, String desc, String signature, String[] exceptions) {
 					if (!method.equals(name) || !desc.equals(descriptor) || (access & org.objectweb.asm.Opcodes.ACC_STATIC) != 0) return null;
-					return new Forwarder(desc, found);
+					return new Forwarder(method, desc, found);
 				}
 			}, org.objectweb.asm.ClassReader.SKIP_DEBUG | org.objectweb.asm.ClassReader.SKIP_FRAMES);
 			return found[0];
@@ -149,14 +149,16 @@ public final class KernelDispatch {
 	private static final class Forwarder extends org.objectweb.asm.MethodVisitor {
 		private final org.objectweb.asm.Type[] arguments;
 		private final org.objectweb.asm.Type answer;
+		private final String methodName;
 		private final String desc;
 		private final String[] found;
 		private int step, slot = 1;
 		private String target;
 		private boolean broken;
 
-		Forwarder(String desc, String[] found) {
+		Forwarder(String methodName, String desc, String[] found) {
 			super(org.objectweb.asm.Opcodes.ASM9);
+			this.methodName = methodName;
 			this.desc = desc;
 			this.arguments = org.objectweb.asm.Type.getArgumentTypes(desc);
 			this.answer = org.objectweb.asm.Type.getReturnType(desc);
@@ -182,7 +184,10 @@ public final class KernelDispatch {
 		@Override
 		public void visitMethodInsn(int opcode, String owner, String name, String descriptor, boolean itf) {
 			if (broken) return;
-			expect(step == arguments.length + 1 && opcode == org.objectweb.asm.Opcodes.INVOKESPECIAL && itf && descriptor.equals(desc) && target == null);
+			// The javadoc promises an invokespecial of THIS interface method, not merely one with the same
+			// descriptor: forwarding to a different method is not evidence that the same default runs.
+			expect(step == arguments.length + 1 && opcode == org.objectweb.asm.Opcodes.INVOKESPECIAL && itf
+					&& methodName.equals(name) && descriptor.equals(desc) && target == null);
 			target = owner.replace('/', '.');
 			step++;
 		}
