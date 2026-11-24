@@ -38,9 +38,9 @@ Connector 已经很成熟，Neobric 还不是，所以如果 Connector 已经能
 
    | 你的系统 | 下载 |
    | --- | --- |
-   | Windows | `forbric-kernel-installer-0.3.0.jar` **和** `Neobric-Installer.bat` |
-   | macOS | `forbric-kernel-installer-0.3.0.jar` **和** `Neobric-Installer.command` |
-   | Linux | `forbric-kernel-installer-0.3.0.jar`（用 `java -jar` 运行） |
+   | Windows | `neobric-kernel-installer-0.3.0.jar` **和** `Neobric-Installer.bat` |
+   | macOS | `neobric-kernel-installer-0.3.0.jar` **和** `Neobric-Installer.command` |
+   | Linux | `neobric-kernel-installer-0.3.0.jar`（用 `java -jar` 运行） |
 
 3. **双击 `.bat`（Windows）或 `.command`（macOS）。** 它会查找 Java，包括启动器放在默认 Minecraft 文件夹里的那一份，然后用它启动安装器。在某些 Windows 电脑上，直接双击 jar 只会闪一下黑窗口，这是因为 Windows 曾被设置成用一种行不通的方式打开 `.jar` 文件；用脚本就能避开这个问题。如果双击 jar 确实打开了安装器窗口，那也没问题：是同一个安装器。
 
@@ -58,28 +58,28 @@ Connector 已经很成熟，Neobric 还不是，所以如果 Connector 已经能
 
 5. **点击 Install，然后等待。** 第一次安装需要几分钟。它在下载 Minecraft、Forge 和 NeoForge 各自的文件，并在你的电脑上把它们组装起来，因为按照法律，这些文件不能做成现成的包直接分发。安装期间请保持联网。之后再安装会复用磁盘上已有的文件，很快就能完成。
 
-6. **打开你的启动器。** 列表里会出现一个名为 **`26.2-forbric`** 的新版本。像启动其他版本一样启动它即可。PCL2 会把它显示成 Fabric 版本，这是正常的（见下一节）。
+6. **打开你的启动器。** 列表里会出现一个名为 **`26.2-neobric`** 的新版本。像启动其他版本一样启动它即可。PCL2 会把它显示成 Fabric 版本，这是正常的（见下一节）。
 
-   安装器不会把它加进官方 Minecraft 启动器的安装列表。在官方启动器里，你大概得自己新建一个安装，并选择 `26.2-forbric`。
+   安装器不会把它加进官方 Minecraft 启动器的安装列表。在官方启动器里，你大概得自己新建一个安装，并选择 `26.2-neobric`。
 
 > 想在点击 Install 之前先检查一下你的电脑？在 jar 所在的文件夹里运行这条命令。它只做检查，不写入任何东西：
 >
 > ```bash
-> java -jar forbric-kernel-installer-0.3.0.jar --doctor
+> java -jar neobric-kernel-installer-0.3.0.jar --doctor
 > ```
 
 ### mod 放在哪里
 
 **Fabric、Forge 和 NeoForge 的 mod 都放进同一个 `mods` 文件夹。** 具体是哪个文件夹取决于你的启动器，而不是 Neobric：
 
-- 如果你的启动器让每个版本各自独立（通常叫“版本隔离”；PCL2 和 HMCL 都能这样设置）：`.minecraft/versions/26.2-forbric/mods/`
+- 如果你的启动器让每个版本各自独立（通常叫“版本隔离”；PCL2 和 HMCL 都能这样设置）：`.minecraft/versions/26.2-neobric/mods/`
 - 否则就是你所选 Game directory 里共用的 `.minecraft/mods/`。所有没有独立文件夹的版本都用这个文件夹，所以 Neobric 也会尝试加载里面已有的 mod。
 
 安装器完成时会把这两个位置都列出来，这需要根据你自己的启动器设置来自行判断。
 
-你的启动器可能会把 `26.2-forbric` 称为 Fabric 版本。这是有意为之：因为我在测试的时候发现有些启动器在使用的时候（比如PCL2）原版的 Minecraft 不能使用启动器自带的自动安装 mod 功能，所以让它识别为 mod 版本。
+你的启动器可能会把 `26.2-neobric` 称为 Fabric 版本。这是有意为之：因为我在测试的时候发现有些启动器在使用的时候（比如PCL2）原版的 Minecraft 不能使用启动器自带的自动安装 mod 功能，所以让它识别为 mod 版本。
 
-有一点要注意：很多 mod 同时有 Fabric 版、Forge 版和 NeoForge 版。每个 mod 只放**一个**版本进文件夹。如果你放了不止一个，Neobric 仍然只会运行其中一个。第一次遇到这种情况时，它会把自己的选择写进 `mods` 文件夹旁边的 `forbric-mods.txt`，你可以在那里改选另一个版本。
+有一点要注意：很多 mod 同时有 Fabric 版、Forge 版和 NeoForge 版。每个 mod 只放**一个**版本进文件夹。如果你放了不止一个，Neobric 仍然只会运行其中一个。第一次遇到这种情况时，它会把自己的选择写进 `mods` 文件夹旁边的 `neobric-mods.txt`，你可以在那里改选另一个版本。
 
 多个 mod 共同需要的前置（库）mod 也是一样：通常一个版本就够了，因为 Forge 或 NeoForge 的 mod 一般可以使用其前置 mod 的 Fabric 版，反过来也一样。为两个加载器各装一份前置，并不会让每个 mod 各用各的：Neobric 仍然只运行其中一份。如果一个 mod 直接挂接在另一个 mod 上（比如 Iris 之于 Sodium），两者要用同一个加载器的版本。关于 Sodium，另见下文的*一个已知的崩溃*。
 
@@ -95,9 +95,9 @@ Fabric mod 把自己的设置界面交给 Mod Menu 管理，所以只有同时�
 | --- | --- |
 | **弹出窗口说某个 mod 缺少它需要的前置** | 窗口里会写出是哪个 mod、需要装什么。装上它，或者点 **继续启动**。 |
 | **弹出窗口说必要的 mod 功能不可用** | mod 的某个部分没能启动。你可以继续玩，也可以退出游戏并移除那个 mod。 |
-| **游戏崩溃** | 打开 `mods` 文件夹旁边的 `.forbric-kernel` 文件夹。里面的 `crash-analysis.txt` 会列出嫌疑最大的 mod；完整的崩溃报告在 `crash-reports/` 里。移除这些 mod 后再试一次。**0.3.0 还没有这个功能：**下次启动时会弹窗问你要不要不加载这些 mod 启动。选了的话，它们的文件名会写进 `mods` 文件夹旁边的 `forbric-disabled.txt`；想重新启用哪个 mod，就把它那一行删掉。用的是 NeoForge 版的 Sodium？请看下文的*一个已知的崩溃*。 |
-| **mod 装上了，但没有任何效果** | 打开 Neobric mod 列表——没加载完的 mod 会在那里被标出来。同样的列表也在 `load-report.txt` 里，位于 `mods` 文件夹旁边的 `.forbric-kernel` 文件夹中。常见原因是这个 mod 是为别的 Minecraft 版本做的，或者你装了它的两个版本。 |
-| **专用服务器启动不了**，日志说是兼容策略让它停下的 | 服务器没有界面可以询问你，所以会直接停下。移除它点名的 mod，或者在服务器的启动命令里加上 `-Dforbric.compatibilityPolicy=continue`，强行继续运行。 |
+| **游戏崩溃** | 打开 `mods` 文件夹旁边的 `.neobric-kernel` 文件夹。里面的 `crash-analysis.txt` 会列出嫌疑最大的 mod；完整的崩溃报告在 `crash-reports/` 里。移除这些 mod 后再试一次。**0.3.0 还没有这个功能：**下次启动时会弹窗问你要不要不加载这些 mod 启动。选了的话，它们的文件名会写进 `mods` 文件夹旁边的 `neobric-disabled.txt`；想重新启用哪个 mod，就把它那一行删掉。用的是 NeoForge 版的 Sodium？请看下文的*一个已知的崩溃*。 |
+| **mod 装上了，但没有任何效果** | 打开 Neobric mod 列表——没加载完的 mod 会在那里被标出来。同样的列表也在 `load-report.txt` 里，位于 `mods` 文件夹旁边的 `.neobric-kernel` 文件夹中。常见原因是这个 mod 是为别的 Minecraft 版本做的，或者你装了它的两个版本。 |
+| **专用服务器启动不了**，日志说是兼容策略让它停下的 | 服务器没有界面可以询问你，所以会直接停下。移除它点名的 mod，或者在服务器的启动命令里加上 `-Dneobric.compatibilityPolicy=continue`，强行继续运行。 |
 | **Continuity 加载了，但玻璃方块之间仍然有边框** | 在 **选项 → 资源包** 中启用 **Default Connected Textures**（Continuity 自带）。它内置的资源包是可选的，光装上 mod 并不会自动启用。在 0.3.0 上，即使这样做了，Fabric 版的 Continuity 仍可能留下边框。这是 Neobric 的 bug。0.3.1 beta 已经修复（Releases 页面上的预发布版），但还没有进入正式版。另一个选择是使用为你的 Minecraft 版本制作的 NeoForge 版 Continuity。 |
 | **安装好像卡住了** | 通常是你和 Mojang 服务器之间有代理或 VPN。运行*安装*一节末尾的 `--doctor` 检查，然后关掉代理或 VPN 再试一次。 |
 
@@ -107,7 +107,7 @@ Fabric mod 把自己的设置界面交给 Mod Menu 管理，所以只有同时�
 
 **更新**：用相同的设置运行新的安装器。你的 mods 文件夹和世界都不会被动到。从 0.2.0 升级后的第一次安装会重新构建 Neobric 的游戏文件，所以又要花上几分钟。
 
-**卸载**：删除 `.minecraft/versions/26.2-forbric/`。如果你的启动器让每个版本各自独立，这个文件夹里还存着这个版本的 mod、世界和设置，所以请先把想保留的东西复制出来。如果还想收回磁盘空间，再删除 `.minecraft/.forbric-build/` 和 `.minecraft/libraries/net/forbric/`。
+**卸载**：删除 `.minecraft/versions/26.2-neobric/`。如果你的启动器让每个版本各自独立，这个文件夹里还存着这个版本的 mod、世界和设置，所以请先把想保留的东西复制出来。如果还想收回磁盘空间，再删除 `.minecraft/.neobric-build/` 和 `.minecraft/libraries/net/neobric/`。
 
 ## 0.3.0 更新内容
 
@@ -174,14 +174,14 @@ Neobric 与 Mojang、FabricMC、MinecraftForge 或 NeoForged 均无关联。
 更多细节：
 
 - [introduction.md](introduction.zh-CN.md)——面向开发者介绍 Neobric 的内部工作方式：启动顺序、三种 mod 如何一起加载、安装器构建了什么，以及它是怎样测试的。
-- [forbric-kernel/README.md](forbric-kernel/README.zh-CN.md)——内核的简要概述；安装器安装的就是内核。
+- [neobric-kernel/README.md](neobric-kernel/README.zh-CN.md)——内核的简要概述；安装器安装的就是内核。
 
 要从源码构建内核，你需要 `git` 和 JDK 21 或更新版本。内核有自己的 Gradle 构建；引导侧的编译不需要 Fabric 底座：
 
 ```bash
 git clone https://github.com/Ray-T-r/Minecraft-Neobric-mod-loader.git
 cd Minecraft-Neobric-mod-loader
-cd forbric-kernel && ./gradlew build
+cd neobric-kernel && ./gradlew build
 ```
 
 **全新克隆上构建通过，并不代表游戏能启动。** 本地没有暂存的游戏 jar 时，运行时源码集和传输测试会被跳过，需要这些 jar 的测试也可能被跳过。CI 验证的是引导侧构建和独立的加载器构建；它不会启动 Minecraft。

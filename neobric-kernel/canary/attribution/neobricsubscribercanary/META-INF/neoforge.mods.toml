@@ -1,0 +1,19 @@
+modLoader="javafml"
+loaderVersion="[3,)"
+license="Apache-2.0"
+
+[[mods]]
+modId="neobricsubscribercanary"
+version="1.0.0"
+displayName="Neobric Subscriber Canary"
+description='''
+One @EventBusSubscriber whose static initializer throws. Its dead-event half went with DeadEventAudit when
+MinecraftForge left the stage (Stage 4).
+'''
+
+[[dependencies.neobricsubscribercanary]]
+modId="neoforge"
+type="required"
+versionRange="[3,)"
+ordering="NONE"
+side="BOTH"

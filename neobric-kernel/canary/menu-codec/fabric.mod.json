@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "neobricmenuprobe",
+  "version": "1.0.0",
+  "name": "Neobric menu codec probe",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["neobric.menuprobe.MenuProbe"]
+  },
+  "depends": {
+    "fabric-api": "*",
+    "farmersdelight": "*"
+  }
+}

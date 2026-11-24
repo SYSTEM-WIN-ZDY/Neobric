@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "neobricmmcfga",
+  "version": "1.0.0",
+  "name": "Neobric Config Canary A",
+  "description": "gate-m56: a Fabric mod whose config screen is declared only through a Mod Menu entrypoint. Carries canaries C and D inside itself.",
+  "environment": "client",
+  "entrypoints": { "modmenu": ["neobric.mmcfg.a.Menu"] },
+  "jars": [ { "file": "META-INF/jars/neobricmmcfgc.jar" }, { "file": "META-INF/jars/neobricmmcfgd.jar" } ],
+  "depends": { "minecraft": "*" }
+}

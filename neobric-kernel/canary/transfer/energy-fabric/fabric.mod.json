@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "neobricenergyfabric",
+  "version": "1.0.0",
+  "name": "Neobric M40 Fabric Energy Cell",
+  "environment": "server",
+  "entrypoints": {"main": ["neobric.transferworld.energy.NeobricEnergyFabric"]},
+  "depends": {"fabricloader": ">=0.18.4", "team_reborn_energy": ">=5.0.0", "neobrictransferfabric": "*", "fabric-transfer-api-v1": "*", "fabric-api-lookup-api-v1": "*"}
+}

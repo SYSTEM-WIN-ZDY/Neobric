@@ -3,15 +3,16 @@
   "name": "Neobric",
   "minecraft": "26.2",
   "loader": "Neobric",
+  "installer": "kernel-installer.jar",
   "profile": "neobric-profile.json",
-  "libraries": "forbric-libraries.json",
+  "libraries": "neobric-libraries.json",
   "assets": {
     "neobric-loader.jar": "https://codeberg.org/SYSTEM-WIN-ZDY/Neobric/releases/download/v0.3.0/neobric-loader.jar",
     "neobricruntime.jar": "https://codeberg.org/SYSTEM-WIN-ZDY/Neobric/releases/download/v0.3.0/neobricruntime.jar",
     "neobric-kernel.jar": "https://codeberg.org/SYSTEM-WIN-ZDY/Neobric/releases/download/v0.3.0/neobric-kernel.jar",
-    "neobric-installer.jar": "https://codeberg.org/SYSTEM-WIN-ZDY/Neobric/releases/download/v0.3.0/neobric-installer.jar",
+    "kernel-installer.jar": "https://codeberg.org/SYSTEM-WIN-ZDY/Neobric/releases/download/v0.3.0/kernel-installer.jar",
     "neobric-profile.json": "https://codeberg.org/SYSTEM-WIN-ZDY/Neobric/releases/download/v0.3.0/neobric-profile.json",
-    "forbric-libraries.json": "https://codeberg.org/SYSTEM-WIN-ZDY/Neobric/releases/download/v0.3.0/forbric-libraries.json"
+    "neobric-libraries.json": "https://codeberg.org/SYSTEM-WIN-ZDY/Neobric/releases/download/v0.3.0/neobric-libraries.json"
   },
   "install": {
     "loader": [

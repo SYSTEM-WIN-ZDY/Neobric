@@ -1,0 +1,13 @@
+modLoader="javafml"
+loaderVersion="[3,)"
+license="Apache-2.0"
+[[mods]]
+modId="neobrictransferneo"
+version="1.0.0"
+displayName="Neobric M33 NeoForge Machine"
+[[dependencies.neobrictransferneo]]
+modId="neobrictransferfabric"
+type="required"
+versionRange="[1,)"
+ordering="AFTER"
+side="BOTH"

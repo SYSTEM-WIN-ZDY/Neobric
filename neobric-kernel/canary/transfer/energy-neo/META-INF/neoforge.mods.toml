@@ -1,0 +1,13 @@
+modLoader="javafml"
+loaderVersion="[3,)"
+license="Apache-2.0"
+[[mods]]
+modId="neobricenergyneo"
+version="1.0.0"
+displayName="Neobric M40 NeoForge Energy Cell"
+[[dependencies.neobricenergyneo]]
+modId="neobrictransferfabric"
+type="required"
+versionRange="[1,)"
+ordering="AFTER"
+side="BOTH"

@@ -63,9 +63,9 @@ usual, for example Fabric API for most Fabric mods.
 
    | You are on | Download |
    | --- | --- |
-   | Windows | `forbric-kernel-installer-0.3.0.jar` **and** `Neobric-Installer.bat` |
-   | macOS | `forbric-kernel-installer-0.3.0.jar` **and** `Neobric-Installer.command` |
-   | Linux | `forbric-kernel-installer-0.3.0.jar` (run it with `java -jar`) |
+   | Windows | `neobric-kernel-installer-0.3.0.jar` **and** `Neobric-Installer.bat` |
+   | macOS | `neobric-kernel-installer-0.3.0.jar` **and** `Neobric-Installer.command` |
+   | Linux | `neobric-kernel-installer-0.3.0.jar` (run it with `java -jar`) |
 
 3. **Double-click the `.bat` (Windows) or the `.command` (macOS).** It looks for Java, including the copy
    a launcher keeps in the usual Minecraft folder, and starts the installer with it. On some Windows PCs,
@@ -94,17 +94,17 @@ usual, for example Fabric API for most Fabric mods.
    cannot legally be handed out ready-made. Stay connected while it runs. Installing again later reuses
    what is already on disk and is quick.
 
-6. **Open your launcher.** A new version called **`26.2-forbric`** is in the list. Start it like any
+6. **Open your launcher.** A new version called **`26.2-neobric`** is in the list. Start it like any
    other version. PCL2 shows it as a Fabric version; that is expected (see the next section).
 
    The installer does not add it to the official Minecraft Launcher's list of installations. There you
-   would probably have to create a new installation and pick `26.2-forbric` yourself.
+   would probably have to create a new installation and pick `26.2-neobric` yourself.
 
 > Want to check your computer before you press Install? Run this in the folder with the jar. It only
 > looks, and writes nothing:
 >
 > ```bash
-> java -jar forbric-kernel-installer-0.3.0.jar --doctor
+> java -jar neobric-kernel-installer-0.3.0.jar --doctor
 > ```
 
 ### Where to put mods
@@ -113,20 +113,20 @@ usual, for example Fabric API for most Fabric mods.
 your launcher, not on Neobric:
 
 - If your launcher keeps each version separate (often called version isolation; PCL2 and HMCL can do
-  this): `.minecraft/versions/26.2-forbric/mods/`
+  this): `.minecraft/versions/26.2-neobric/mods/`
 - Otherwise the shared `.minecraft/mods/` in the Game directory you chose. Every version that does not keep
   its own folder uses this one, so Neobric will also try to load any mods already in it.
 
 The installer lists both locations when it finishes. Check your launcher's settings to work out which
 one it uses.
 
-Your launcher may call `26.2-forbric` a Fabric version. That is intentional: during testing, I found
+Your launcher may call `26.2-neobric` a Fabric version. That is intentional: during testing, I found
 that some launchers, such as PCL2, did not offer their built-in mod installation feature for vanilla
 Minecraft versions. Neobric identifies itself as a modded version so that feature is available.
 
 One thing to watch: many mods come as a Fabric build, a Forge build and a NeoForge build. Put **one**
 build of each mod in the folder. If you add more than one, Neobric still runs only one of them. The first
-time this happens it writes its choice to `forbric-mods.txt` next to your `mods` folder, where you can pick
+time this happens it writes its choice to `neobric-mods.txt` next to your `mods` folder, where you can pick
 the other build.
 
 The same goes for a prerequisite (library) mod that several of your mods need: one build is usually
@@ -152,9 +152,9 @@ button opens settings only for Fabric mods.
 | --- | --- |
 | **A window says a mod is missing something it needs** | It names the mod and what to install. Install it, or press **Launch anyway**. |
 | **A window says required mod features are unavailable** | Some part of a mod could not start. You can continue playing, or quit and remove that mod. |
-| **The game crashes** | Open the `.forbric-kernel` folder next to your `mods` folder. The `crash-analysis.txt` there names the mods most likely to blame; the full crash report is in `crash-reports/`. Remove those mods and try again. **Not in 0.3.0 yet:** on the next start a window asks whether to start without those mods. That writes their file names into `forbric-disabled.txt` next to your `mods` folder; delete a line there to turn that mod back on. Using the NeoForge build of Sodium? See *A known crash* below. |
-| **A mod is installed but does nothing** | Open the Neobric mods list — a mod that did not finish loading is marked there. The same list is in `load-report.txt`, in the `.forbric-kernel` folder next to your `mods` folder. Often the mod was built for a different Minecraft version, or you have two builds of it. |
-| **A dedicated server will not start** and the log says the compatibility policy stopped it | A server has no screen to ask you on, so it stops instead. Remove the mod it names, or add `-Dforbric.compatibilityPolicy=continue` to the server's start command to run anyway. |
+| **The game crashes** | Open the `.neobric-kernel` folder next to your `mods` folder. The `crash-analysis.txt` there names the mods most likely to blame; the full crash report is in `crash-reports/`. Remove those mods and try again. **Not in 0.3.0 yet:** on the next start a window asks whether to start without those mods. That writes their file names into `neobric-disabled.txt` next to your `mods` folder; delete a line there to turn that mod back on. Using the NeoForge build of Sodium? See *A known crash* below. |
+| **A mod is installed but does nothing** | Open the Neobric mods list — a mod that did not finish loading is marked there. The same list is in `load-report.txt`, in the `.neobric-kernel` folder next to your `mods` folder. Often the mod was built for a different Minecraft version, or you have two builds of it. |
+| **A dedicated server will not start** and the log says the compatibility policy stopped it | A server has no screen to ask you on, so it stops instead. Remove the mod it names, or add `-Dneobric.compatibilityPolicy=continue` to the server's start command to run anyway. |
 | **Continuity loads, but glass still has borders between blocks** | In **Options → Resource Packs**, enable **Default Connected Textures** (included with Continuity). Its built-in packs are optional and are not enabled just by installing the mod. On 0.3.0 the Fabric build of Continuity can still leave the borders after that. That is a Neobric bug. It is fixed in the 0.3.1 beta, a pre-release on the Releases page, but not yet in a regular release. A NeoForge build of Continuity made for your Minecraft version is the other choice. |
 | **The install seems stuck** | Usually a proxy or VPN sitting between you and Mojang's servers. Run the `--doctor` check from the end of *Install*, then try again with the proxy or VPN off. |
 
@@ -166,10 +166,10 @@ Something else? You can report it [here](https://github.com/Ray-T-r/Minecraft-Ne
 The first install after updating from 0.2.0 builds Neobric's game files again, so it takes several minutes
 once more.
 
-**To uninstall**, delete `.minecraft/versions/26.2-forbric/`. If your launcher keeps each version
+**To uninstall**, delete `.minecraft/versions/26.2-neobric/`. If your launcher keeps each version
 separate, that folder also holds this version's mods, worlds and settings, so first copy out anything you
-want to keep. To get the disk space back as well, also delete `.minecraft/.forbric-build/` and
-`.minecraft/libraries/net/forbric/`.
+want to keep. To get the disk space back as well, also delete `.minecraft/.neobric-build/` and
+`.minecraft/libraries/net/neobric/`.
 
 ## What's new in 0.3.0
 
@@ -280,7 +280,7 @@ More detail:
 
 - [introduction.md](introduction.md) — how Neobric works inside, for developers: boot order, how the
   three kinds of mods are loaded together, what the installer builds, and how it is tested.
-- [forbric-kernel/README.md](forbric-kernel/README.md) — a shorter summary of the kernel, which is what
+- [neobric-kernel/README.md](neobric-kernel/README.md) — a shorter summary of the kernel, which is what
   the installer installs.
 
 To build the kernel from source you need `git` and a JDK 21 or newer. The kernel has its
@@ -289,7 +289,7 @@ own Gradle build; boot-side compilation does not require the Fabric substrate:
 ```bash
 git clone https://github.com/Ray-T-r/Minecraft-Neobric-mod-loader.git
 cd Minecraft-Neobric-mod-loader
-cd forbric-kernel && ./gradlew build
+cd neobric-kernel && ./gradlew build
 ```
 
 **A green build on a fresh clone does not mean the game can launch.** Without locally staged game jars,
@@ -304,9 +304,9 @@ python3 tools/dev.py client                 # automatically prepare dependencies
 python3 tools/dev.py server --accept-eula   # a separate local server instance
 ```
 
-Downloads, assembled jars and instances stay under the ignored `forbric-kernel/.dev/` directory.
+Downloads, assembled jars and instances stay under the ignored `neobric-kernel/.dev/` directory.
 Gradle entry points are also available: `prepareDev`, then `runClient` or `runServer` in a separate invocation.
-See [the kernel development guide](forbric-kernel/run/README.md) for configuration and test coverage.
+See [the kernel development guide](neobric-kernel/run/README.md) for configuration and test coverage.
 `check` includes tool self-tests; `integrationTest` rejects skipped assertions and requires the full fixtures.
 Run `./bootstrap.sh` when building the first-generation `forbric-loader/` itself; standalone merge tools
 and the current kernel development workflow do not need it.

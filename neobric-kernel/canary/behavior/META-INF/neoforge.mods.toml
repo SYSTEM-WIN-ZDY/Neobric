@@ -1,0 +1,7 @@
+modLoader="javafml"
+loaderVersion="[3,)"
+license="Apache-2.0"
+[[mods]]
+modId="neobricbehaviorprobe"
+version="1.0.0"
+displayName="Neobric M35 World Behavior Probe"

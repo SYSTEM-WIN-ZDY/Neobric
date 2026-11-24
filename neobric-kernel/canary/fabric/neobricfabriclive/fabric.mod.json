@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "id": "neobricfabriclive",
+  "version": "1.0.0",
+  "name": "Neobric Fabric Live Canary",
+  "description": "Proves the sovereign kernel runs a real Fabric mod: entrypoints, custom keys, JiJ, registry writes.",
+  "license": "Apache-2.0",
+  "environment": "*",
+  "authors": ["The Neobric Project"],
+  "entrypoints": {
+    "preLaunch": [
+      "neobric.fabriclive.LivePreLaunch"
+    ],
+    "main": [
+      "neobric.fabriclive.NeobricFabricLive"
+    ],
+    "server": [
+      "neobric.fabriclive.NeobricFabricLiveServer"
+    ],
+    "client": [
+      "neobric.fabriclive.NeobricFabricLiveClient"
+    ],
+    "neobric:probe": [
+      "neobric.fabriclive.ProbeImpl",
+      "neobric.fabriclive.ProbeImpl::STATIC_PROBE",
+      "neobric.fabriclive.NeverConstructedProbe"
+    ]
+  },
+  "jars": [
+    { "file": "META-INF/jars/neobricfabriclib.jar" }
+  ],
+  "depends": {
+    "fabricloader": ">=0.18.4",
+    "minecraft": "*"
+  },
+  "custom": {
+    "neobric:canary": {
+      "kind": "fabric",
+      "expects": ["entrypoints", "jij", "registry"]
+    }
+  }
+}

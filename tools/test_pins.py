@@ -17,11 +17,11 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-COMPAT = ROOT / 'forbric-kernel/run/compat'
-PINS_JAVA = ROOT / 'forbric-kernel-installer/src/main/java/net/forbric/installer/kernel/Pins.java'
-COORDINATE_PIN_TEST = ROOT / 'forbric-kernel-installer/src/test/java/net/forbric/installer/kernel/BaseCoordinatePinTest.java'
+COMPAT = ROOT / 'neobric-kernel/run/compat'
+PINS_JAVA = ROOT / 'neobric-kernel-installer/src/main/java/net/neobric/installer/kernel/Pins.java'
+COORDINATE_PIN_TEST = ROOT / 'neobric-kernel-installer/src/test/java/net/neobric/installer/kernel/BaseCoordinatePinTest.java'
 # BaseCoordinatePinTest.RECORDED's rows, as they were published: NFRT build, NFRT result, the base coordinate's version
-# (net.forbric:patched-mc-neoforge:<version>), the base's SHA-1. Append-only, like the Java table; the copy here is what
+# (net.neobric:patched-mc-neoforge:<version>), the base's SHA-1. Append-only, like the Java table; the copy here is what
 # makes editing a published row in place fail (D11).
 PUBLISHED_BASES = (
     ('2.0.18', 'gameJarNoRecomp', '26.2-26.2.0.93', '67bbf24f850965e5943a1bfe0295ecb701d4465b'),
@@ -74,13 +74,9 @@ class PinAgreementTest(unittest.TestCase):
                        'fluid-parity-gate.py NATIVE')
         self.assertAll(found(compat / 'breath-drown.py', r"'net/neoforged/neoforge', '([^']+)'"), neo,
                        'breath-drown.py NATIVE_VERSIONS')
-        self.assertAll(found(ROOT / 'forbric-loader/run/assemble-neoforge-runtime.sh',
-                             r'NF_VERSION="\$\{NF_VERSION:-([^}]+)\}"'), neo, 'assemble-neoforge-runtime.sh')
-        self.assertAll(found(ROOT / 'forbric-loader/run/build-merged-base.sh', r'dl/neoforge-([0-9.]+)-userdev\.jar'),
-                       neo, 'build-merged-base.sh NEO_USERDEV default')
-        table = ROOT / 'forbric-kernel/src/main/resources/net/forbric/kernel/mixin/native-only-methods.txt'
+        table = ROOT / 'neobric-kernel/src/main/resources/net/neobric/kernel/mixin/native-only-methods.txt'
         self.assertAll(found(table, r'^platform neoforge minecraft=\S+ neoforge=(\S+)$'.replace('^', '(?m)^')), neo,
-                       'native-only-methods.txt platform line (regenerate with FORBRIC_WRITE_NATIVE_ONLY_METHODS=1)')
+                       'native-only-methods.txt platform line (regenerate with NEOBRIC_WRITE_NATIVE_ONLY_METHODS=1)')
 
     def test_minecraftforge_oracle_pin_everywhere(self):
         compat = COMPAT
@@ -93,8 +89,6 @@ class PinAgreementTest(unittest.TestCase):
         self.assertAll(found(controls, r'"net/minecraftforge/forge", "([^"]+)"'), forge, 'native-controls.py native_command')
         self.assertAll(found(compat / 'breath-drown.py', r"'net/minecraftforge/forge', '([^']+)'"), forge,
                        'breath-drown.py NATIVE_VERSIONS')
-        self.assertAll(found(ROOT / 'forbric-loader/run/build-merged-base.sh', r'dl/forge-([0-9.-]+)-userdev\.jar'),
-                       forge, 'build-merged-base.sh FORGE_USERDEV default')
 
     def test_the_evidence_recorder_pins_no_minecraftforge(self):
         text = (COMPAT / 'evidence.py').read_text(encoding='utf-8')
