@@ -43,7 +43,7 @@ world/
 # src/test/java/net/minecraft/world/** stand-ins — three files that were therefore never
 # committed, so a fresh clone failed `./gradlew build` on missing net.minecraft.world
 # classes. Same shape as the `config/` exception below. `**/src/`, not `*/src/`: the
-# exception has to reach a src/ at any depth too, or forbric-kernel's
+# exception has to reach a src/ at any depth too, or neobric-kernel's
 # canary/forge-refusal-stubs/patched-vanilla/src/net/minecraft/world/** stand-ins fall into the
 # same trap (`*/` only matches a src/ one directory below the root).
 !**/src/**/world/
@@ -55,7 +55,7 @@ resourcepacks/
 defaultconfigs/
 quickPlay/
 downloads/
-.forbric-kernel/
+.neobric-kernel/
 .fabric/
 .cache/
 .physics_mod_cache/
@@ -86,7 +86,7 @@ AGENTS.md
 # Two empty .lck/.part files from an interrupted wrapper download, tracked here for months.
 .gradle-local/
 # Generated nested arbitration gate instance; its inputs are declared by gate-m19, not source files.
-/forbric-kernel/run/server-nesteddupe/
+/neobric-kernel/run/server-nesteddupe/
 
 # backup
-forbric-backup/
+neobric-backup/

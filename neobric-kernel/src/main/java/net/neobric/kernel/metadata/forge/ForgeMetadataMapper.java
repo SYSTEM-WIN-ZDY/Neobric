@@ -1,0 +1,145 @@
+/*
+ * Copyright 2026 The Neobric Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package net.neobric.kernel.metadata.forge;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import net.neobric.api.DiscoveredMod;
+import net.neobric.api.Ecosystem;
+import net.neobric.api.UnifiedDependency;
+import net.neobric.kernel.util.NeobricLog;
+
+/** Maps a parsed Forge {@link ForgeModsToml} into Neobric's unified {@link DiscoveredMod} model. */
+public final class ForgeMetadataMapper {
+	private ForgeMetadataMapper() {
+	}
+
+	/**
+	 * @param toml               the parsed manifest
+	 * @param jarVersion         the jar manifest {@code Implementation-Version} for resolving {@code ${file.jarVersion}}, or {@code null}
+	 * @param source             where the mod was found (for diagnostics)
+	 * @param accessTransformers the Access Transformer config paths to attach (declared + classic default present in the jar)
+	 * @param extraMixinConfigs  mixin configs declared outside the toml
+	 * @param mixinConfigPresent tests whether a declared mixin config actually exists in the jar. Multiloader
+	 *                           jars frequently over-declare a sibling loader's configs, so a declared-but-absent config
+	 *                           is dropped rather than handed to Mixin, which would abort on the phantom resource.
+	 * @param ecosystem          which ecosystem declared this toml, decided by which manifest the jar carried (the
+	 *                           MinecraftForge and NeoForge files share one schema), not by the toml contents. There is
+	 *                           no default: the overloads that assumed MinecraftForge went with it.
+	 */
+	public static List<DiscoveredMod> toDiscoveredMods(ForgeModsToml toml, String jarVersion, String source,
+			List<String> accessTransformers, List<String> extraMixinConfigs,
+			java.util.function.Predicate<String> mixinConfigPresent, Ecosystem ecosystem) {
+		return toDiscoveredMods(toml, jarVersion, source, accessTransformers, extraMixinConfigs, mixinConfigPresent, config -> false,
+				ecosystem);
+	}
+
+	/**
+	 * @param carriedByNested tests whether a declared config the jar lacks is carried by a jar it nests: a wrapper jar
+	 *                        (sodium-neoforge's) declares the same mod as the jar it ships in {@code META-INF/jarjar},
+	 *                        whose own manifest declares the configs it carries. Dropped from the wrapper either way;
+	 *                        only an absence nothing accounts for is warned about.
+	 */
+	public static List<DiscoveredMod> toDiscoveredMods(ForgeModsToml toml, String jarVersion, String source,
+			List<String> accessTransformers, List<String> extraMixinConfigs,
+			java.util.function.Predicate<String> mixinConfigPresent, java.util.function.Predicate<String> carriedByNested,
+			Ecosystem ecosystem) {
+		List<String> declared = new ArrayList<>(toml.getMixinConfigs());
+		for (String config : extraMixinConfigs) {
+			if (!declared.contains(config)) declared.add(config);
+		}
+
+		List<String> mixinConfigs = new ArrayList<>();
+		for (String config : declared) {
+			if (mixinConfigPresent.test(config)) {
+				mixinConfigs.add(config);
+			} else if (carriedByNested.test(config)) {
+				NeobricLog.debug("[Neobric] mixin config '%s' declared by %s is carried by a jar it nests, which declares it itself",
+						config, source);
+			} else {
+				NeobricLog.warn("[Neobric] dropping declared mixin config '%s' - not present in %s%n", config, source);
+			}
+		}
+
+		List<DiscoveredMod> result = new ArrayList<>();
+
+		for (ForgeModEntry mod : toml.getMods()) {
+			List<UnifiedDependency> deps = new ArrayList<>();
+
+			for (ForgeDependency dep : mod.getDependencies()) {
+				String predicate;
+				try {
+					predicate = ForgeVersionRangeTranslator.toFabricPredicate(dep.getVersionRange());
+				} catch (IllegalArgumentException malformed) {
+					// Stays an error — FML rejects the same range — but one that names whose range it is.
+					throw new IllegalArgumentException("dependency " + dep.getModId() + " of " + mod.getModId()
+							+ ": " + malformed.getMessage(), malformed);
+				}
+				deps.add(new UnifiedDependency(
+						dep.getModId(),
+						predicate,
+						dep.isMandatory(),
+						dep.getOrdering(),
+						dep.getSideScope()));
+			}
+
+			result.add(new DiscoveredMod(
+					ecosystem,
+					mod.getModId(),
+					ModsTomlParser.resolveVersion(mod.getVersion(), jarVersion),
+					mod.getDisplayName(),
+					deps,
+					mixinConfigs,
+					null, // Fabric .accesswidener — N/A for Forge; ATs are carried separately
+					accessTransformers,
+					source)
+					// Its [modproperties.<id>] table, which is how this mod addresses OTHER mods — Sodium reads
+					// its config entry point out of it. Empty for the overwhelming majority.
+					.withModProperties(mod.getProperties())
+					// The whole [[mods]] entry, which IConfigurable.getConfigElement answers from. The version is
+					// overwritten with the RESOLVED one: the raw entry still says ${file.jarVersion}, and a reader
+					// asking this seam for a version next to IModInfo.getVersion() must not get two answers.
+					.withConfigElements(resolvedEntry(mod, jarVersion))
+					// The file's top level, which the owning ModFileInfo answers from: Unlit Campfire's
+					// ["lithium:options"] and every mod's issueTrackerURL live there, in no [[mods]] entry. Raw, as
+					// FML's wrapper over the parsed file leaves it.
+					.withFileConfigElements(toml.getConfigElements()));
+
+			// Said out loud because the reader is another ecosystem's code and the failure is silent: Sodium looks
+			// up sodium:config_api_user in here to build this mod's page in Video Settings, and when the kernel
+			// answered with an empty map the page simply did not exist. A parser that matches nothing must be
+			// visible as "matched nothing" rather than as an absent line.
+			if (!mod.getProperties().isEmpty()) {
+				NeobricLog.info("[Neobric/Meta] %s declares %d [modproperties] key(s) %s — a mod reads these to find "
+						+ "what this mod offers it (Sodium's config entry point, Jade's flags)", mod.getModId(),
+						mod.getProperties().size(), mod.getProperties().keySet());
+			}
+		}
+
+		return result;
+	}
+	/** One mod's {@code [[mods]]} entry with {@code version} resolved against the jar manifest. */
+	private static java.util.Map<String, Object> resolvedEntry(ForgeModEntry mod, String jarVersion) {
+		java.util.Map<String, Object> entry = mod.getConfigElements();
+		if (entry.isEmpty()) return entry;
+		java.util.Map<String, Object> resolved = new java.util.LinkedHashMap<>(entry);
+		String version = ModsTomlParser.resolveVersion(mod.getVersion(), jarVersion);
+		if (version != null) resolved.put("version", version);
+		return resolved;
+	}
+}

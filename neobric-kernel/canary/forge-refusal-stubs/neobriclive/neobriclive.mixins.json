@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "package": "neobric.live.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "plugin": "neobric.live.NeobricLiveMixinPlugin",
+  "mixins": [],
+  "client": [],
+  "injectors": { "defaultRequire": 0 }
+}

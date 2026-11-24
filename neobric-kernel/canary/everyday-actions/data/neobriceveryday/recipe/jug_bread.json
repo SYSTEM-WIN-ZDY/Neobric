@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "neobriceveryday:jug",
+    "minecraft:wheat"
+  ],
+  "result": {
+    "id": "minecraft:bread"
+  }
+}

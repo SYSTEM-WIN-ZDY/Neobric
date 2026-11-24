@@ -1,0 +1,6 @@
+# Skipped tests this CI profile is allowed to have: suite<TAB>class<TAB>test<TAB>reason.
+# Compared on the first three columns; the reason is for the reader.
+# Regenerate: ./gradlew check -Pneobric.skipBaseline=ci-unstaged -Pneobric.writeSkipBaseline
+# or copy skips-actual-ci-unstaged.tsv from the CI artifact.
+test	*	*	suite did not execute
+transferTest	*	*	suite did not execute

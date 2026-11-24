@@ -1,0 +1,20 @@
+package neobric.stubmixins;
+
+import net.minecraft.world.entity.LivingEntity;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+/**
+ * A name-only HEAD injection with no argument capture: an entity tagged neobric_pinned never teleports. On NeoForge's
+ * base Mixin binds it to its randomTeleport(double, double, double, boolean) stub; chorus fruit and the game
+ * call NeoForge's overload that also takes the item.
+ */
+@Mixin(LivingEntity.class)
+public abstract class PinnedTeleportMixin {
+	@Inject(method = "randomTeleport", at = @At("HEAD"), cancellable = true)
+	private void neobric$pinned(CallbackInfoReturnable<Boolean> cir) {
+		if (((LivingEntity) (Object) this).entityTags().contains("neobric_pinned")) cir.setReturnValue(false);
+	}
+}

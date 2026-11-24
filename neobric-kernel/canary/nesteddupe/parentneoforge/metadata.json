@@ -1,0 +1,10 @@
+{
+  "jars": [
+    {
+      "identifier": { "group": "neobric.nestlib", "artifact": "neobricnestlib-neoforge" },
+      "version": { "range": "[1.0.0,)", "artifactVersion": "1.0.0" },
+      "path": "META-INF/jarjar/neobricnestlib-neoforge.jar",
+      "isObfuscated": false
+    }
+  ]
+}

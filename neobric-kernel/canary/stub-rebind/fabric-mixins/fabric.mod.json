@@ -1,0 +1,1 @@
+{"schemaVersion":1,"id":"neobricstubmixins","version":"1.0.0","name":"Stub rebind probe mixins (gate M46)","environment":"*","mixins":["neobricstubmixins.mixins.json"],"depends":{"fabricloader":"*"}}

@@ -1,0 +1,75 @@
+package net.neobric.kernel.runtime;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+
+import java.lang.annotation.ElementType;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+
+import net.neobric.kernel.TestFixtures;
+import net.neobric.kernel.TestFixtures.Fixture;
+import net.neobric.kernel.discovery.ModFileScanner;
+
+/**
+ * The index builder must wrap an enum-valued annotation member in the shape NeoForge's own scanner uses, which is
+ * not a String.
+ *
+ * <p>This is not a style point. A mod reading an enum member casts it to its FML's holder type without checking,
+ * and a bare String there is a {@code ClassCastException} that names the mod, not the kernel (SuperMartijn642's
+ * Core Lib, on MinecraftForge's index, the first time that index was filled).
+ *
+ * <p>The builders are loaded from the compiled game-side output with the carrier on the classpath. Everything
+ * else — {@code ModFileScanner}, {@code org.objectweb.asm.Type} — resolves through the parent, so the records
+ * crossing the seam are the same classes on both sides, exactly as at runtime.
+ */
+class ScanDataEnumShapeTest {
+	private static final Path RUNTIME =
+			Path.of(System.getProperty("neobric.testRuntimeClasses", "build/classes/java/runtime"));
+	private static final Path NEO = TestFixtures.stagedRoot().resolve(TestFixtures.NEO_CARRIER_JAR);
+	private static final String ENUM_DESC = "Lcom/supermartijn642/core/registry/RegistryEntryAcceptor$Registry;";
+
+	@Test
+	void neoForgeGetsEnumHolderOfDescriptorAndConstantName() throws Exception {
+		TestFixtures.requireFile(Fixture.STAGED, NEO, "staged NeoForge carrier absent");
+		Object value = registryMember("net.neobric.kernel.runtime.KernelScanData", NEO);
+
+		assertEquals("net.neoforged.fml.loading.modscan.ModAnnotation$EnumHolder", value.getClass().getName(),
+				"NeoForge's own scanner stores an EnumHolder, and it holds the DESCRIPTOR, not a Type");
+		assertEquals(ENUM_DESC, value.getClass().getMethod("desc").invoke(value));
+		assertEquals("MENU_TYPES", value.getClass().getMethod("value").invoke(value));
+	}
+
+	/** Builds a one-annotation index through {@code builder} and returns the wrapped {@code registry} member. */
+	private static Object registryMember(String builder, Path carrier) throws Exception {
+		TestFixtures.require(Fixture.GAME_SIDE, Files.isDirectory(RUNTIME), "game-side classes not compiled: " + RUNTIME);
+		ModFileScanner.Found found = new ModFileScanner.Found(
+				"Lcom/supermartijn642/core/registry/RegistryEntryAcceptor;",
+				ElementType.FIELD,
+				"com/supermartijn642/packedup/PackedUp",
+				"container",
+				Map.of("registry", new ModFileScanner.EnumValue(ENUM_DESC, "MENU_TYPES")));
+
+		try (URLClassLoader loader = new URLClassLoader(new URL[] {
+				RUNTIME.toUri().toURL(), carrier.toUri().toURL()},
+				ScanDataEnumShapeTest.class.getClassLoader())) {
+			Object scanData = Class.forName(builder, true, loader)
+					.getMethod("build", List.class, List.class)
+					.invoke(null, List.of(found), List.of());
+			Set<?> annotations = (Set<?>) scanData.getClass().getMethod("getAnnotations").invoke(scanData);
+			assertEquals(1, annotations.size());
+			Object annotation = annotations.iterator().next();
+			Map<?, ?> values = (Map<?, ?>) annotation.getClass().getMethod("annotationData").invoke(annotation);
+			Object value = values.get("registry");
+			assertInstanceOf(Object.class, value, "the registry member is missing from the built index");
+			return value;
+		}
+	}
+}

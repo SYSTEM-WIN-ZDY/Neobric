@@ -1,0 +1,12 @@
+modLoader="javafml"
+loaderVersion="[65,)"
+license="Apache-2.0"
+
+[[mods]]
+modId="neobriclive"
+version="1.0.0"
+displayName="Neobric Live Canary"
+description='''Gameplay-event + persistence canary for Neobric stage 5.'''
+
+[[mixins]]
+config="neobriclive.mixins.json"

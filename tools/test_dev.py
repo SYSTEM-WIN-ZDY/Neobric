@@ -19,7 +19,7 @@ import dev
 
 class DevelopmentWorkflowTest(unittest.TestCase):
     def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory(prefix='forbric dev paths ')
+        self.temporary = tempfile.TemporaryDirectory(prefix='neobric dev paths ')
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
 
@@ -51,32 +51,32 @@ class DevelopmentWorkflowTest(unittest.TestCase):
 
     def test_only_the_checkouts_own_stage_is_owned(self):
         root = self.root.resolve() / 'checkout'
-        state = root / 'forbric-kernel' / '.dev'
+        state = root / 'neobric-kernel' / '.dev'
         (state / 'staged' / 'run').mkdir(parents=True)
         ns = argparse.Namespace(staged=None)
         owned = lambda args=ns, environ={}, worktrees=(): dev.owned_stage(args, environ, root=root, state=state,
                                                                           worktrees=list(worktrees))
         self.assertTrue(owned())
         self.assertFalse(owned(argparse.Namespace(staged='/elsewhere')))
-        self.assertFalse(owned(environ={'FORBRIC_OLD': '/shared'}))
-        self.assertFalse(owned(argparse.Namespace(), {'FORBRIC_OLD': '/shared'}))
+        self.assertFalse(owned(environ={'NEOBRIC_OLD': '/shared'}))
+        self.assertFalse(owned(argparse.Namespace(), {'NEOBRIC_OLD': '/shared'}))
         # The main checkout's stage while a worktree's .dev is a link to it: every worktree reads it.
         worktree = self.root.resolve() / 'worktree'
-        (worktree / 'forbric-kernel').mkdir(parents=True)
-        (worktree / 'forbric-kernel' / '.dev').symlink_to(state)
+        (worktree / 'neobric-kernel').mkdir(parents=True)
+        (worktree / 'neobric-kernel' / '.dev').symlink_to(state)
         self.assertFalse(owned(worktrees=[worktree]))
         self.assertTrue(owned(worktrees=[self.root.resolve() / 'unrelated']))
         # A tree that is not a git checkout (a source archive) has no other worktrees to share its stage with.
         self.assertTrue(dev.owned_stage(ns, {}, root=root, state=state))
         # And from that worktree: its default stage is reached through the linked .dev, so it is the main checkout's.
-        self.assertFalse(dev.owned_stage(ns, {}, root=worktree, state=worktree / 'forbric-kernel' / '.dev', worktrees=[]))
+        self.assertFalse(dev.owned_stage(ns, {}, root=worktree, state=worktree / 'neobric-kernel' / '.dev', worktrees=[]))
         # A stage whose staged/ is a link elsewhere is not this checkout's either.
         other = self.root.resolve() / 'other'
         (other / 'staged' / 'run').mkdir(parents=True)
         linked = self.root.resolve() / 'linked'
-        (linked / 'forbric-kernel' / '.dev').mkdir(parents=True)
-        (linked / 'forbric-kernel' / '.dev' / 'staged').symlink_to(other / 'staged')
-        self.assertFalse(dev.owned_stage(ns, {}, root=linked, state=linked / 'forbric-kernel' / '.dev', worktrees=[]))
+        (linked / 'neobric-kernel' / '.dev').mkdir(parents=True)
+        (linked / 'neobric-kernel' / '.dev' / 'staged').symlink_to(other / 'staged')
+        self.assertFalse(dev.owned_stage(ns, {}, root=linked, state=linked / 'neobric-kernel' / '.dev', worktrees=[]))
 
     def test_git_worktrees_are_listed_without_this_checkout(self):
         others = dev.other_worktrees()
@@ -202,7 +202,7 @@ class DevelopmentWorkflowTest(unittest.TestCase):
         sidecar = stage / dev.VANILLA_REFERENCE
         sidecar.parent.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(sidecar, 'w') as archive:
-            archive.writestr('META-INF/forbric/native-reference/FABRIC/index.tsv', '# forbric-native-reference-v1\n')
+            archive.writestr('META-INF/neobric/native-reference/FABRIC/index.tsv', '# neobric-native-reference-v1\n')
             archive.writestr(dev.VANILLA_REFERENCE_PROVENANCE, f'format=1\nvanilla-sha1={"0" * 40}\nbase-sha1={base_sha1}\n')
         return sidecar
 
@@ -215,7 +215,7 @@ class DevelopmentWorkflowTest(unittest.TestCase):
         boot = root / 'kernel.jar'
         with zipfile.ZipFile(boot, 'w') as archive:
             if with_runtime:
-                archive.writestr('META-INF/jars/forbric-kernel-runtime.jar', b'runtime')
+                archive.writestr('META-INF/jars/neobric-kernel-runtime.jar', b'runtime')
         base = stage / dev.STAGED_BASE
         base.parent.mkdir(parents=True)
         with zipfile.ZipFile(base, 'w') as archive:
@@ -281,7 +281,7 @@ class DevelopmentWorkflowTest(unittest.TestCase):
             self.assertNotIn('FORGE_RT:+', text, launcher)
             # MERGED or FORGE_RT set: the launcher stops (exit 2) before it builds or reads anything. With no stage at
             # all it would also exit 2, but naming the missing base -- the control that the guard is what speaks.
-            base_env = {'PATH': os.environ.get('PATH', ''), 'HOME': str(self.root), 'FORBRIC_OLD': str(self.root / 'absent')}
+            base_env = {'PATH': os.environ.get('PATH', ''), 'HOME': str(self.root), 'NEOBRIC_OLD': str(self.root / 'absent')}
             for variable in ('MERGED', 'FORGE_RT'):
                 run = subprocess.run(['bash', str(dev.KERNEL / 'run' / launcher)], env=dict(base_env, **{variable: '/x.jar'}),
                                      capture_output=True, text=True, timeout=60)
@@ -325,7 +325,7 @@ class DevelopmentWorkflowTest(unittest.TestCase):
         self.assertFalse([name for name in dev.STAGED_FILES
                           if name.startswith(('merged-base/', 'forge-runtime/', 'forge-patched/'))], dev.STAGED_FILES)
         self.assertEqual((dev.STAGED_BASE, dev.STAGED_BASE + '.pins', dev.STAGED_NEO_CARRIER, dev.STAGED_NEO_CARRIER + '.pins',
-                          'neoforge-runtime/forbricneolive.jar', dev.VANILLA_REFERENCE), dev.STAGED_FILES)
+                          'neoforge-runtime/neobricneolive.jar', dev.VANILLA_REFERENCE), dev.STAGED_FILES)
 
     def test_a_vanilla_reference_measured_against_another_base_is_not_handed_out(self):
         mc, stage, natives, pinned = self.prepared_stage()
@@ -373,8 +373,8 @@ class DevelopmentWorkflowTest(unittest.TestCase):
         source.write_text('public class EchoArgs { public static void main(String[] a) { for (String s:a) '
                           'System.out.println(java.util.Base64.getEncoder().encodeToString('
                           's.getBytes(java.nio.charset.StandardCharsets.UTF_8))); '
-                          'if (System.getProperty("forbric.test") != null) System.out.println('
-                          'java.util.Base64.getEncoder().encodeToString(System.getProperty("forbric.test")'
+                          'if (System.getProperty("neobric.test") != null) System.out.println('
+                          'java.util.Base64.getEncoder().encodeToString(System.getProperty("neobric.test")'
                           '.getBytes(java.nio.charset.StandardCharsets.UTF_8))); } }')
         classes, helper = self.root / 'classes', self.root / 'helper'
         classes.mkdir()
@@ -383,7 +383,7 @@ class DevelopmentWorkflowTest(unittest.TestCase):
         env = dev.java_environment(java, minimum=21)
         javac = str(Path(env['JAVA_HOME']) / 'bin' / ('javac.exe' if os.name == 'nt' else 'javac'))
         subprocess.run([javac, '-d', str(classes), str(source)], check=True)
-        package = dev.ROOT / 'forbric-kernel-installer/src/main/java/net/forbric/installer/kernel'
+        package = dev.ROOT / 'neobric-kernel-installer/src/main/java/net/neobric/installer/kernel'
         subprocess.run([javac, '--release', '17', '-d', str(helper),
                         str(package / 'Json.java'), str(package / 'DevLaunch.java')], check=True)
         # Relocate after javac so the test does not itself depend on native compiler Unicode argv support.
@@ -400,7 +400,7 @@ class DevelopmentWorkflowTest(unittest.TestCase):
             output = subprocess.check_output(dev.java_command(java, path, command, windows=windows, launcher=helper),
                                              cwd=self.root, text=True)
             self.assertEqual([base64.b64decode(line).decode('utf-8') for line in output.splitlines()], arguments)
-        command = ['-Dforbric.test=中文值', '-cp', str(unicode_classes), 'EchoArgs']
+        command = ['-Dneobric.test=中文值', '-cp', str(unicode_classes), 'EchoArgs']
         output = subprocess.check_output(dev.java_command(java, path, command, windows=True, launcher=helper),
                                          cwd=self.root, text=True)
         self.assertEqual(base64.b64decode(output.strip()).decode('utf-8'), '中文值')
@@ -435,21 +435,21 @@ class DevelopmentWorkflowTest(unittest.TestCase):
         (neo / 'notes.txt').write_text('not packaged')
         (neo / 'META-INF').mkdir()
         (neo / 'META-INF/neoforge.mods.toml').write_text('modLoader="javafml"')
-        (neo / 'forbricneolive.mixins.json').write_text('{}')
+        (neo / 'neobricneolive.mixins.json').write_text('{}')
         # What an earlier prepare left must not survive.
         (stage / 'livemod-src-neoforge/stale').mkdir(parents=True)
 
         dev.stage_canaries(stage, [mixin], env['JAVA_HOME'], sources)
 
-        with zipfile.ZipFile(stage / 'neoforge-runtime/forbricneolive.jar') as archive:
+        with zipfile.ZipFile(stage / 'neoforge-runtime/neobricneolive.jar') as archive:
             names = set(archive.namelist())
-        self.assertTrue({'live/Probe.class', 'META-INF/neoforge.mods.toml', 'forbricneolive.mixins.json',
+        self.assertTrue({'live/Probe.class', 'META-INF/neoforge.mods.toml', 'neobricneolive.mixins.json',
                          'data/live/probe.json'} <= names, names)
         self.assertFalse({'live/Probe.java', 'notes.txt'} & names)
         self.assertEqual((stage / 'livemod-src-neoforge/live/Probe.java').read_text(), (neo / 'live/Probe.java').read_text())
         self.assertFalse((stage / 'livemod-src-neoforge/stale').exists())
         # No MinecraftForge canary any more: nothing is written where DevPrepare removes the retired directories.
-        self.assertEqual([('livemod-src-neoforge', 'neoforge-runtime/forbricneolive.jar')],
+        self.assertEqual([('livemod-src-neoforge', 'neoforge-runtime/neobricneolive.jar')],
                          [(source, output) for source, output, _, _ in dev.CANARIES])
         self.assertFalse((stage / 'forge-runtime').exists() or (stage / 'livemod-src').exists())
 
@@ -460,11 +460,11 @@ class DevelopmentWorkflowTest(unittest.TestCase):
             jar.write_bytes(b'')
         classpath = os.pathsep.join([str(self.root / 'classes')] + [str(jar) for jar in jars])
         with patch.object(dev, 'gradle') as gradle:
-            chosen = dev.kernel_libraries({'FORBRIC_KERNEL_CLASSPATH': classpath}, self.root, self.root)
+            chosen = dev.kernel_libraries({'NEOBRIC_KERNEL_CLASSPATH': classpath}, self.root, self.root)
         gradle.assert_not_called()
         self.assertEqual(chosen, jars[:3])
         with self.assertRaisesRegex(RuntimeError, 'sponge-mixin'):
-            dev.kernel_libraries({'FORBRIC_KERNEL_CLASSPATH': os.pathsep.join(map(str, jars[1:]))}, self.root, self.root)
+            dev.kernel_libraries({'NEOBRIC_KERNEL_CLASSPATH': os.pathsep.join(map(str, jars[1:]))}, self.root, self.root)
 
     def test_windows_retains_argfiles_for_ascii_launches(self):
         path = self.root / 'command.args'

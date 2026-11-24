@@ -8,10 +8,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def kernel_command(workflow):
-    """The command the kernel job's 'Build and check' step runs inside forbric-kernel/."""
-    match = re.search(r'- name: Build and check[^\n]*\n(?:[ \t]+[^\n]*\n)*?[ \t]+run: cd forbric-kernel && ([^\n]+)\n', workflow)
+    """The command the kernel job's 'Build and check' step runs inside neobric-kernel/."""
+    match = re.search(r'- name: Build and check[^\n]*\n(?:[ \t]+[^\n]*\n)*?[ \t]+run: cd neobric-kernel && ([^\n]+)\n', workflow)
     if not match:
-        raise AssertionError("build.yml has no 'Build and check' step running in forbric-kernel")
+        raise AssertionError("build.yml has no 'Build and check' step running in neobric-kernel")
     return match.group(1).strip()
 
 
@@ -162,8 +162,8 @@ def stale_references(workflow, root=ROOT):
             for name, value in properties.items():
                 if f"'{name}'" not in build_text and f'"{name}"' not in build_text:
                     problems.append(f'{project}: -P{name} is read by nothing in its build.gradle')
-                # skipRatchet compares against src/test/skip-baseline/<profile>.tsv (see forbric-kernel/build.gradle).
-                if name == 'forbric.skipBaseline' and not (root / project / 'src/test/skip-baseline' / f'{value}.tsv').is_file():
+                # skipRatchet compares against src/test/skip-baseline/<profile>.tsv (see neobric-kernel/build.gradle).
+                if name == 'neobric.skipBaseline' and not (root / project / 'src/test/skip-baseline' / f'{value}.tsv').is_file():
                     problems.append(f'{project}: skip baseline profile {value} has no src/test/skip-baseline/{value}.tsv')
         for script, command in re.findall(r'\bpython3?\s+(\S+\.py)\s+([a-z][\w-]*)', block):
             source = root / script
@@ -195,10 +195,10 @@ class CiContractTest(unittest.TestCase):
 
     def test_the_contract_can_tell_a_stale_description(self):
         workflow = ('      - name: Build and check (boot only)\n        shell: bash\n'
-                    '        run: cd forbric-kernel && ./gradlew build -Pforbric.skipBaseline=ci-unstaged\n')
+                    '        run: cd neobric-kernel && ./gradlew build -Pneobric.skipBaseline=ci-unstaged\n')
         command = kernel_command(workflow)
-        self.assertEqual(command, './gradlew build -Pforbric.skipBaseline=ci-unstaged')
-        stale = '- **CI** (`build.yml`): job `kernel` runs `./gradlew jar test` in\n  `forbric-kernel/`.\n\n## 17.'
+        self.assertEqual(command, './gradlew build -Pneobric.skipBaseline=ci-unstaged')
+        stale = '- **CI** (`build.yml`): job `kernel` runs `./gradlew jar test` in\n  `neobric-kernel/`.\n\n## 17.'
         self.assertNotIn(f'`{command}`', ci_bullet(stale))
 
     def test_ci_runs_only_tasks_files_and_properties_the_tree_has(self):
@@ -212,43 +212,42 @@ class CiContractTest(unittest.TestCase):
         # step, a loop over gate names, and a comment. Real names are kept beside each stale one, so a reader that
         # flags everything fails too.
         workflow = '\n'.join([
-            '      # Reads forbric-kernel/src/test/skip-baseline/ci-unstaged.tsv and forbric-kernel/no-such-dir/.',
+            '      # Reads neobric-kernel/src/test/skip-baseline/ci-unstaged.tsv and neobric-kernel/no-such-dir/.',
             '      - name: one',
-            '        run: cd forbric-kernel && ./gradlew jar noSuchTask -x alsoNoSuchTask -Pforbric.skipBaseline=no-such-profile'
-            ' -Pforbric.noSuchProperty -Pforbric.requireTransfer=true --tests net.forbric.tools.NoSuchGoneTest'
-            ' --tests net.forbric.kernel.boot.LaunchInputCheckTest --tests "*InputCheck*" --tests LaunchInputCheckTest.someMethod'
+            '        run: cd neobric-kernel && ./gradlew jar noSuchTask -x alsoNoSuchTask -Pneobric.skipBaseline=no-such-profile'
+            ' -Pneobric.noSuchProperty -Pneobric.requireTransfer=true --tests net.neobric.tools.NoSuchGoneTest'
+            ' --tests net.neobric.kernel.boot.LaunchInputCheckTest --tests "*InputCheck*" --tests LaunchInputCheckTest.someMethod'
             " --tests '*NoSuchClassAnywhere*'",
             '      - name: two',
-            '        run: ./forbric-kernel-installer/gradlew -p forbric-kernel-installer installerTest noSuchInstallerTask',
+            '        run: ./neobric-kernel-installer/gradlew -p neobric-kernel-installer installerTest noSuchInstallerTask',
             '      - name: three',
             '        shell: bash',
             '        run: |',
-            '          (cd forbric-kernel-installer && ./gradlew -q jar)',
+            '          (cd neobric-kernel-installer && ./gradlew -q jar)',
             '          ./gradlew -q printBootClasspath',
-            '          cd forbric-kernel',
+            '          cd neobric-kernel',
             '          for gate in m1 m99-no-such-gate; do bash "run/gate-$gate.sh"; done',
-            '          bash ../forbric-loader/run/build-testmods.sh',
-            '          bash ../forbric-loader/run/no-such-script.sh',
+            '          bash ../neobric-kernel/run/no-such-script.sh',
             '      - name: four',
             '        run: >-',
-            '          python tools/junit_report.py summary --baseline forbric-kernel/src/test/skip-baseline/gone.tsv',
+            '          python tools/junit_report.py summary --baseline neobric-kernel/src/test/skip-baseline/gone.tsv',
             '          && python tools/dev.py no-such-command',
         ])
         self.assertEqual(sorted(stale_references(workflow)), sorted([
-            'forbric-kernel: task noSuchTask does not exist',
-            'forbric-kernel: task alsoNoSuchTask does not exist',
-            'forbric-kernel: -Pforbric.noSuchProperty is read by nothing in its build.gradle',
-            'forbric-kernel: skip baseline profile no-such-profile has no src/test/skip-baseline/no-such-profile.tsv',
-            'forbric-kernel: --tests net.forbric.tools.NoSuchGoneTest selects no class of its sources',
-            'forbric-kernel: --tests *NoSuchClassAnywhere* selects no class of its sources',
-            'forbric-kernel-installer: task noSuchInstallerTask does not exist',
+            'neobric-kernel: task noSuchTask does not exist',
+            'neobric-kernel: task alsoNoSuchTask does not exist',
+            'neobric-kernel: -Pneobric.noSuchProperty is read by nothing in its build.gradle',
+            'neobric-kernel: skip baseline profile no-such-profile has no src/test/skip-baseline/no-such-profile.tsv',
+            'neobric-kernel: --tests net.neobric.tools.NoSuchGoneTest selects no class of its sources',
+            'neobric-kernel: --tests *NoSuchClassAnywhere* selects no class of its sources',
+            'neobric-kernel-installer: task noSuchInstallerTask does not exist',
             # the subshell's cd held for its own line only, so this call runs at the root
             'Gradle runs in ., which has no build.gradle',
             'build.yml names run/gate-m99-no-such-gate.sh, which the tree does not have',
-            'build.yml names ../forbric-loader/run/no-such-script.sh, which the tree does not have',
-            'build.yml names forbric-kernel/src/test/skip-baseline/gone.tsv, which the tree does not have',
+            'build.yml names ../neobric-kernel/run/no-such-script.sh, which the tree does not have',
+            'build.yml names neobric-kernel/src/test/skip-baseline/gone.tsv, which the tree does not have',
             'tools/dev.py has no command no-such-command',
-            'build.yml names forbric-kernel/no-such-dir/, which the tree does not have',
+            'build.yml names neobric-kernel/no-such-dir/, which the tree does not have',
         ]))
 
 

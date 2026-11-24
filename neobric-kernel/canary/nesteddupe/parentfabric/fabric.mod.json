@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "neobricnestfab",
+  "version": "1.0.0",
+  "name": "Neobric Nested-Duplicate Canary (Fabric parent)",
+  "description": "Nests the Fabric build of neobricnestlib, the way Xaero's minimap nests xaerolib.",
+  "license": "Apache-2.0",
+  "environment": "*",
+  "entrypoints": { "main": [ "neobric.nestparent.NestParentFabric" ] },
+  "jars": [ { "file": "META-INF/jars/neobricnestlib-fabric.jar" } ],
+  "depends": { "fabricloader": ">=0.18.4", "minecraft": "*" }
+}

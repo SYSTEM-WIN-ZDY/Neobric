@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "neobricnestlib",
+  "version": "1.0.0",
+  "name": "Neobric Nested-Duplicate Canary Library (Fabric build)",
+  "description": "The Fabric build of a library that a Fabric mod and a MinecraftForge mod each nest. Its twin under META-INF/jarjar of the Forge parent claims the same id.",
+  "license": "Apache-2.0",
+  "environment": "*",
+  "entrypoints": { "main": [ "neobric.nestlib.NestLibFabric" ] }
+}

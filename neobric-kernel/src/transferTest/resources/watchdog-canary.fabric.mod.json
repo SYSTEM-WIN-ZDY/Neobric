@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "neobric_watchdog_canary",
+  "version": "1.0.0",
+  "name": "Neobric watchdog diagnostic fixture",
+  "environment": "server",
+  "entrypoints": { "main": ["net.neobric.kernel.transfer.WatchdogCanary"] },
+  "depends": { "minecraft": "26.2", "fabric-crash-report-info-v1": "*" }
+}

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "neobricmmcfgd",
+  "version": "1.0.0",
+  "name": "Neobric Config Canary D",
+  "description": "gate-m56: carried inside canary A, with a config screen of its own, naming a parent that is no mod.",
+  "environment": "client",
+  "entrypoints": { "modmenu": ["neobric.mmcfg.d.Menu"] },
+  "custom": { "modmenu": { "parent": { "id": "neobric-canary-family", "name": "Neobric Canary Family",
+    "description": "gate-m56: a heading a carried canary names for itself." } } }
+}

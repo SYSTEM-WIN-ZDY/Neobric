@@ -1,1 +1,0 @@
-{"required": true, "package": "forbric.registerstop.mixin", "compatibilityLevel": "JAVA_21", "mixins": ["GameDataMixin"], "injectors": {"defaultRequire": 1}}

@@ -2,7 +2,7 @@
   "id": "neobric-0.3.0",
   "inheritsFrom": "26.2",
   "type": "release",
-  "mainClass": "net.forbric.loader.impl.launch.ForbricClient",
+  "mainClass": "net.neobric.loader.impl.launch.NeobricClient",
   "arguments": {
     "game": [],
     "jvm": [
