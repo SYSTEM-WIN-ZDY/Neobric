@@ -57,7 +57,7 @@ usual, for example Fabric API for most Fabric mods.
 
 ### Install
 
-1. Open the [latest release](https://github.com/Ray-T-r/Minecraft-Neobric-mod-loader/releases/latest).
+1. Open the [latest release](https://codeberg.org/SYSTEM-WIN-ZDY/Neobric/releases/latest).
 
 2. Download **two** files into the **same folder**:
 

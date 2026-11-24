@@ -1,0 +1,18 @@
+{
+  "version": "0.3.0",
+  "name": "Neobric",
+  "minecraft": "26.2",
+  "loader": "Neobric",
+  "assets": {
+    "neobric-loader.jar": "https://codeberg.org/SYSTEM-WIN-ZDY/Neobric/releases/download/v0.3.0/neobric-loader.jar",
+    "neobricruntime.jar": "https://codeberg.org/SYSTEM-WIN-ZDY/Neobric/releases/download/v0.3.0/neobricruntime.jar",
+    "neobric-kernel.jar": "https://codeberg.org/SYSTEM-WIN-ZDY/Neobric/releases/download/v0.3.0/neobric-kernel.jar"
+  },
+  "install": {
+    "loader": [
+      "neobric-loader.jar",
+      "neobricruntime.jar"
+    ],
+    "kernel": "neobric-kernel.jar"
+  }
+}
