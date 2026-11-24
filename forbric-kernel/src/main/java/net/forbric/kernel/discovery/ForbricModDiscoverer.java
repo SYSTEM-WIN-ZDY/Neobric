@@ -148,7 +148,9 @@ public final class ForbricModDiscoverer {
 			// print their version and language audits for a mod that is not there. Its halves' reasons are the
 			// refusal's evidence instead.
 			if (jar.getEntry(FORGE_MANIFEST) != null) {
-				LoaderHalfJudge.Verdict verdict = LoaderHalfJudge.judge(jarPath);
+				// The jar is already open for the manifests below; judging it from the path again would walk and
+				// parse every class a second time. Same bytes, same verdict, one scan instead of two.
+				LoaderHalfJudge.Verdict verdict = LoaderHalfJudge.judge(jar, jarPath);
 				verdictOut[0] = verdict;
 				if (verdict.refused()) {
 					failures.add(MetadataFailures.Failure.unsupported(jarPath, verdict));

@@ -217,6 +217,10 @@ public final class ForbricBootstrap {
 				for (DiscoveredMod mod : all) {
 					if (!mod.getEcosystem().isForgeFamily()) continue; // only Forge-family guests pin to an exact MC version
 					String id = mod.getId();
+					// A Forge-family jar with a [[mods]] table but no modId gets a null id here. It is one broken
+					// mod: skip it, rather than letting startsWith throw out of run() and abort discovery for every
+					// mod, including the Fabric ones. The checks below already treat a null id as "not a builtin".
+					if (id == null) continue;
 					if (id.startsWith("forbric") || "forge".equals(id) || "neoforge".equals(id) || "minecraft".equals(id)) continue;
 					if (!declaresMcIncompatibility(mod, runningMc)) continue;
 					versionSuppressedModIds.add(id);

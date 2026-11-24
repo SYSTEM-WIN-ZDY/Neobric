@@ -158,8 +158,10 @@ public final class KernelModListScreen extends Screen {
 
 	private static boolean matches(ModListRows.Row r, String needle) {
 		ModCatalog.Entry e = r.entry();
+		// Only the whole word is the "show me the problem mods" shortcut. A substring test would make every
+		// failed row match the single letter 'b' (or 'f'), hiding the name/id/tag search behind it.
 		if (e != null && e.status() != ModCatalog.Status.OK
-				&& ("broken".contains(needle) || "failed".contains(needle) || needle.startsWith("!"))) {
+				&& (needle.equals("broken") || needle.equals("failed") || needle.startsWith("!"))) {
 			// So that a player who can SEE something is wrong can also filter down to it.
 			return true;
 		}

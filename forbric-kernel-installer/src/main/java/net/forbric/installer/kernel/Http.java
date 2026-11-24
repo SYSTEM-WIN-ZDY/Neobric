@@ -91,7 +91,7 @@ final class Http {
 	 * {@code BodyHandlers.ofInputStream}, so {@code send} returns as soon as the headers do, and a slow 60 MB
 	 * download is not on this clock. The body's own clock is {@link #STALL_SECONDS}.
 	 */
-	private static final long HEADER_SECONDS = Long.getLong("forbric.httpHeaderTimeoutSeconds", 45L);
+	private static final long HEADER_SECONDS = Math.max(1L, Long.getLong("forbric.httpHeaderTimeoutSeconds", 45L));
 
 	private final HttpClient http;
 	private final Consumer<String> log;

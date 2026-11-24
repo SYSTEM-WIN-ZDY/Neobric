@@ -38,8 +38,9 @@ import net.forbric.kernel.util.ForbricLog;
  * Discovers Fabric mods in a {@code mods/} directory, following JiJ ({@code "jars"}) nesting.
  *
  * <p>Nested jars are extracted to a cache directory because the transforming class loader reads from real jar
- * URLs; fabric-api alone ships 43 of them. Extraction is content-addressed by size so a re-launch reuses the
- * cache, and a changed parent jar re-extracts.
+ * URLs; fabric-api alone ships 43 of them. Extraction is keyed by the entry's size AND CRC-32, so a re-launch
+ * reuses the cache while a rebuilt parent jar with the same number of bytes re-extracts instead of putting stale
+ * classes and mixins on the classpath.
  *
  * <p>Mods whose {@code environment} excludes the running side are skipped entirely (Fabric's own behaviour) —
  * their jar never joins the classpath, so a client-only fabric-api module cannot be linked against on a
@@ -297,11 +298,13 @@ public final class FabricModDiscovery {
 
 	/**
 	 * Extracts {@code entryPath} from {@code jar} into the cache, returning the extracted file (or {@code null}
-	 * if absent/unreadable). Reuses an existing extraction whose size already matches the entry.
+	 * if absent/unreadable). Reuses an existing extraction only when BOTH its size and the entry's CRC-32 match —
+	 * a rebuilt mod whose nested jar changed without changing length must not serve yesterday's classes.
 	 */
-	private Path extract(Path jar, String entryPath, String parentModId) {
+	Path extract(Path jar, String entryPath, String parentModId) {
 		String fileName = entryPath.substring(entryPath.lastIndexOf('/') + 1);
 		Path target = cacheDir.resolve(parentModId).resolve(fileName);
+		Path stamp = target.resolveSibling(fileName + ".crc");
 
 		try (JarFile jarFile = new JarFile(jar.toFile())) {
 			ZipEntry entry = jarFile.getEntry(entryPath);
@@ -312,7 +315,8 @@ public final class FabricModDiscovery {
 				return null;
 			}
 
-			if (Files.isRegularFile(target) && Files.size(target) == entry.getSize()) {
+			if (Files.isRegularFile(target) && Files.size(target) == entry.getSize() && entry.getCrc() >= 0
+					&& Long.toHexString(entry.getCrc()).equals(stamped(stamp))) {
 				return target;
 			}
 
@@ -321,11 +325,29 @@ public final class FabricModDiscovery {
 			try (InputStream in = jarFile.getInputStream(entry)) {
 				Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
 			}
+			if (entry.getCrc() >= 0) {
+				try {
+					Files.writeString(stamp, Long.toHexString(entry.getCrc()));
+				} catch (IOException unwritable) {
+					// The jar is extracted correctly; only the next launch has to re-extract it.
+					Caught.warn(unwritable, "[Forbric/Fabric] could not write the CRC sidecar for %s; the nested jar is used now", fileName);
+				}
+			}
 
 			return target;
 		} catch (IOException e) {
 			Caught.warn(e, "[Forbric/Fabric] could not extract '%s' from %s", entryPath, jar.getFileName());
 			return null;
+		}
+	}
+
+	/** An unreadable or missing CRC sidecar is just a cache miss, never a reason to drop the nested jar. */
+	private static String stamped(Path stamp) {
+		try {
+			return Files.isRegularFile(stamp) ? Files.readString(stamp).trim() : "";
+		} catch (IOException unreadable) {
+			Caught.expected(unreadable);
+			return "";
 		}
 	}
 }

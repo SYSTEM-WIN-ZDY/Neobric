@@ -60,6 +60,10 @@ class JUnitReportTest(unittest.TestCase):
         self.assertIn(('test', 'a.ClassAbortTest', 'one()', junit_report.CLASS_LEVEL), rows)
         self.assertNotIn('runs()', [r[2] for r in rows])
 
+    def test_a_root_of_slash_does_not_spray_the_replacement_through_the_reason(self):
+        normalized = junit_report.normalize('Assumption failed: fixture missing', root='/')
+        self.assertEqual(normalized, 'fixture missing')
+
     def test_a_suite_that_did_not_execute_is_its_own_line(self):
         self.standard()
         rows = junit_report.actual_lines(self.results, ['test', 'transferTest'], {'test'})

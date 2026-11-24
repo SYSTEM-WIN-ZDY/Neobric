@@ -1,4 +1,4 @@
-# Forbric
+# Neobric
 
 English | [简体中文](README.zh-CN.md)
 
@@ -13,38 +13,38 @@ for **Forge**, or for **NeoForge**, and it only works on the one it was built fo
 a Forge game and nothing happens. So most people keep several separate setups, and whichever one they
 start, most of their mods are sitting in the other ones.
 
-Forbric is a fourth thing you install instead of those three. You put **every** mod into **one** folder —
-Fabric, Forge and NeoForge mixed together, no sorting. Forbric opens each file, works out what kind
+Neobric is a fourth thing you install instead of those three. You put **every** mod into **one** folder —
+Fabric, Forge and NeoForge mixed together, no sorting. Neobric opens each file, works out what kind
 it is, and loads it. All of them are running in the same world at the same time.
 
 It also gives you one list of everything you have installed. The pause menu and the title screen get a
-Forbric mods button, and from that list you can open a mod's own settings screen, whichever of the
+Neobric mods button, and from that list you can open a mod's own settings screen, whichever of the
 three it belongs to (for Fabric mods, only when Mod Menu is installed too).
 
 **You may have heard of Kilt or Sinytra Connector.** Those are mods you add to a normal loader, and they
-re-create one side's features inside the other — a translator in the room. Forbric is the loader itself.
-Fabric Loader and the loaders inside Forge and NeoForge never start; Forbric does their job — finding the
+re-create one side's features inside the other — a translator in the room. Neobric is the loader itself.
+Fabric Loader and the loaders inside Forge and NeoForge never start; Neobric does their job — finding the
 mods, starting them, running them in order — and tries to do it the way each mod's own loader would. Your
 mods call the real Fabric API and the real Forge and NeoForge code; that part is not re-created. So this is
 not three loaders running side by side: it is one new loader that puts all three kinds of mods, and the
 real code they rely on, into one game.
 
 But Forge and NeoForge both change Minecraft, often in the same spots, and one game can hold only one
-version of each spot, so Forbric mostly keeps NeoForge's. Its own glue then keeps the other mods working:
+version of each spot, so Neobric mostly keeps NeoForge's. Its own glue then keeps the other mods working:
 it passes game events on to Forge mods, moves Fabric mods' changes to where the code now sits, and lets
 mods from different loaders hand each other items, fluids and energy. That glue is translation too, and
 it is not finished, which is one reason some mods still fail.
 
-Connector is mature and Forbric is not, so if Connector already runs the mods you want, use Connector.
+Connector is mature and Neobric is not, so if Connector already runs the mods you want, use Connector.
 
 ## How to install
 
 ### Before you start
 
-- **A launcher that starts versions from your `.minecraft/versions` folder.** Forbric has been tested
+- **A launcher that starts versions from your `.minecraft/versions` folder.** Neobric has been tested
   with **PCL2** on Windows. HMCL reads the same files and should work, but has not been tested yet. The
   official Minecraft Launcher has not been tested either (see step 6). Prism Launcher and MultiMC keep
-  their own instances and will not see Forbric.
+  their own instances and will not see Neobric.
 - **Java.** If you can already play Minecraft, you have it. The installer finds the copy your launcher
   downloaded, even if you never installed Java yourself.
 - **An internet connection**, and about 730 MB of free disk while it works (about 190 MB is kept
@@ -52,19 +52,19 @@ Connector is mature and Forbric is not, so if Connector already runs the mods yo
 
 You do **not** need to install Minecraft 26.2 first. If you do not have it, the installer downloads it.
 You also do **not** need Fabric, Forge or NeoForge, and you do not need to find any other files: the
-installer downloads and builds everything Forbric needs. Your mods still need their own prerequisites as
+installer downloads and builds everything Neobric needs. Your mods still need their own prerequisites as
 usual, for example Fabric API for most Fabric mods.
 
 ### Install
 
-1. Open the [latest release](https://github.com/Ray-T-r/Minecraft-Forbric-mod-loader/releases/latest).
+1. Open the [latest release](https://github.com/Ray-T-r/Minecraft-Neobric-mod-loader/releases/latest).
 
 2. Download **two** files into the **same folder**:
 
    | You are on | Download |
    | --- | --- |
-   | Windows | `forbric-kernel-installer-0.3.0.jar` **and** `Forbric-Installer.bat` |
-   | macOS | `forbric-kernel-installer-0.3.0.jar` **and** `Forbric-Installer.command` |
+   | Windows | `forbric-kernel-installer-0.3.0.jar` **and** `Neobric-Installer.bat` |
+   | macOS | `forbric-kernel-installer-0.3.0.jar` **and** `Neobric-Installer.command` |
    | Linux | `forbric-kernel-installer-0.3.0.jar` (run it with `java -jar`) |
 
 3. **Double-click the `.bat` (Windows) or the `.command` (macOS).** It looks for Java, including the copy
@@ -87,7 +87,7 @@ usual, for example Fabric API for most Fabric mods.
    launcher program), press **Browse…** next to Game directory and choose that folder.
 
    Leave everything else alone. In particular, leave **Built artifacts** empty — it is only for developers
-   who built Forbric's game files from source.
+   who built Neobric's game files from source.
 
 5. **Press Install and wait.** The first install takes several minutes. It is downloading Minecraft's,
    Forge's and NeoForge's own files and putting them together on your computer, because those files
@@ -110,35 +110,35 @@ usual, for example Fabric API for most Fabric mods.
 ### Where to put mods
 
 **Fabric, Forge and NeoForge mods all go in the same `mods` folder.** Which folder that is depends on
-your launcher, not on Forbric:
+your launcher, not on Neobric:
 
 - If your launcher keeps each version separate (often called version isolation; PCL2 and HMCL can do
   this): `.minecraft/versions/26.2-forbric/mods/`
 - Otherwise the shared `.minecraft/mods/` in the Game directory you chose. Every version that does not keep
-  its own folder uses this one, so Forbric will also try to load any mods already in it.
+  its own folder uses this one, so Neobric will also try to load any mods already in it.
 
 The installer lists both locations when it finishes. Check your launcher's settings to work out which
 one it uses.
 
 Your launcher may call `26.2-forbric` a Fabric version. That is intentional: during testing, I found
 that some launchers, such as PCL2, did not offer their built-in mod installation feature for vanilla
-Minecraft versions. Forbric identifies itself as a modded version so that feature is available.
+Minecraft versions. Neobric identifies itself as a modded version so that feature is available.
 
 One thing to watch: many mods come as a Fabric build, a Forge build and a NeoForge build. Put **one**
-build of each mod in the folder. If you add more than one, Forbric still runs only one of them. The first
+build of each mod in the folder. If you add more than one, Neobric still runs only one of them. The first
 time this happens it writes its choice to `forbric-mods.txt` next to your `mods` folder, where you can pick
 the other build.
 
 The same goes for a prerequisite (library) mod that several of your mods need: one build is usually
 enough, because a Forge or NeoForge mod can normally use the Fabric build of its prerequisite and the
-other way round. Adding the prerequisite for both loaders does not give each mod its own copy: Forbric
+other way round. Adding the prerequisite for both loaders does not give each mod its own copy: Neobric
 still runs only one. If one mod plugs straight into another (Iris into Sodium, for example), use the same
 loader's build of both. For Sodium, also see *A known crash* below.
 
 ### Did it work?
 
 Open the pause menu. There is a button with **three overlapping squares**, and the tooltip says
-*Mods (Forbric)*. It opens one list of every mod you installed, each row labelled with the kind it is.
+*Mods (Neobric)*. It opens one list of every mod you installed, each row labelled with the kind it is.
 Select a mod and press **Config**, or double-click the row, to open that mod's own settings.
 
 Fabric mods hand their settings screens to Mod Menu, so a Fabric mod gets a **Config** button in this list
@@ -153,17 +153,17 @@ button opens settings only for Fabric mods.
 | **A window says a mod is missing something it needs** | It names the mod and what to install. Install it, or press **Launch anyway**. |
 | **A window says required mod features are unavailable** | Some part of a mod could not start. You can continue playing, or quit and remove that mod. |
 | **The game crashes** | Open the `.forbric-kernel` folder next to your `mods` folder. The `crash-analysis.txt` there names the mods most likely to blame; the full crash report is in `crash-reports/`. Remove those mods and try again. **Not in 0.3.0 yet:** on the next start a window asks whether to start without those mods. That writes their file names into `forbric-disabled.txt` next to your `mods` folder; delete a line there to turn that mod back on. Using the NeoForge build of Sodium? See *A known crash* below. |
-| **A mod is installed but does nothing** | Open the Forbric mods list — a mod that did not finish loading is marked there. The same list is in `load-report.txt`, in the `.forbric-kernel` folder next to your `mods` folder. Often the mod was built for a different Minecraft version, or you have two builds of it. |
+| **A mod is installed but does nothing** | Open the Neobric mods list — a mod that did not finish loading is marked there. The same list is in `load-report.txt`, in the `.forbric-kernel` folder next to your `mods` folder. Often the mod was built for a different Minecraft version, or you have two builds of it. |
 | **A dedicated server will not start** and the log says the compatibility policy stopped it | A server has no screen to ask you on, so it stops instead. Remove the mod it names, or add `-Dforbric.compatibilityPolicy=continue` to the server's start command to run anyway. |
-| **Continuity loads, but glass still has borders between blocks** | In **Options → Resource Packs**, enable **Default Connected Textures** (included with Continuity). Its built-in packs are optional and are not enabled just by installing the mod. On 0.3.0 the Fabric build of Continuity can still leave the borders after that. That is a Forbric bug. It is fixed in the 0.3.1 beta, a pre-release on the Releases page, but not yet in a regular release. A NeoForge build of Continuity made for your Minecraft version is the other choice. |
+| **Continuity loads, but glass still has borders between blocks** | In **Options → Resource Packs**, enable **Default Connected Textures** (included with Continuity). Its built-in packs are optional and are not enabled just by installing the mod. On 0.3.0 the Fabric build of Continuity can still leave the borders after that. That is a Neobric bug. It is fixed in the 0.3.1 beta, a pre-release on the Releases page, but not yet in a regular release. A NeoForge build of Continuity made for your Minecraft version is the other choice. |
 | **The install seems stuck** | Usually a proxy or VPN sitting between you and Mojang's servers. Run the `--doctor` check from the end of *Install*, then try again with the proxy or VPN off. |
 
-Something else? You can report it [here](https://github.com/Ray-T-r/Minecraft-Forbric-mod-loader/issues/new?template=bug_report.yml).
+Something else? You can report it [here](https://github.com/Ray-T-r/Minecraft-Neobric-mod-loader/issues/new?template=bug_report.yml).
 
 ### Updating and uninstalling
 
 **To update**, run the new installer with the same settings. Your mods folder and worlds are left alone.
-The first install after updating from 0.2.0 builds Forbric's game files again, so it takes several minutes
+The first install after updating from 0.2.0 builds Neobric's game files again, so it takes several minutes
 once more.
 
 **To uninstall**, delete `.minecraft/versions/26.2-forbric/`. If your launcher keeps each version
@@ -185,10 +185,10 @@ New:
   pipe or hopper can feed a NeoForge or Forge machine.
 - **A window before you play when part of a mod cannot work**, so you can choose to continue or quit
   instead of finding out later.
-- **The Forbric mods list marks mods that did not finish loading**, and says why.
+- **The Neobric mods list marks mods that did not finish loading**, and says why.
 - **After a crash, a `crash-analysis.txt`** names the mods most likely responsible.
 - **The warning windows speak 10 languages**, including Chinese, and suggest what to install.
-- Forbric now uses the full NeoForge release instead of a beta, so NeoForge mods that need a newer NeoForge
+- Neobric now uses the full NeoForge release instead of a beta, so NeoForge mods that need a newer NeoForge
   can load, and the title screen no longer says "beta".
 
 Fixed:
@@ -217,7 +217,7 @@ because there is no screen to ask you on (see *If something goes wrong* above).
 > Most of the code in this repository was generated by AI agents. Please keep that in mind when evaluating the project.
 >
 
-**Your existing Minecraft is not touched.** Forbric installs alongside everything else. Your Fabric,
+**Your existing Minecraft is not touched.** Neobric installs alongside everything else. Your Fabric,
 Forge and NeoForge setups, your worlds, and your other mod folders are exactly as they were.
 
 **Uninstalling is deleting a folder.** Nothing is scattered around your system, and nothing is left
@@ -233,18 +233,18 @@ And what we do **not** promise:
 own, and mods that each work alone can still clash when put together.
 
 **Part of a mod can stop working without a crash.** When a piece of a mod cannot attach to the game,
-Forbric keeps the rest of the mod running instead of stopping, and usually tells you — in the window
-before you play and in the Forbric mods list. If a piece attaches but then behaves wrongly, neither
-Forbric nor our tests can tell.
+Neobric keeps the rest of the mod running instead of stopping, and usually tells you — in the window
+before you play and in the Neobric mods list. If a piece attaches but then behaves wrongly, neither
+Neobric nor our tests can tell.
 
 **A known crash:** the NeoForge build of Sodium crashes at startup unless Fabric API is also installed,
-and so do mods that need it, such as the NeoForge builds of Iris and Sodium Extra. This is a Forbric bug,
+and so do mods that need it, such as the NeoForge builds of Iris and Sodium Extra. This is a Neobric bug,
 not a mistake in how you installed them. Until it is fixed, put Fabric API in your `mods` folder as well, or
 use the Fabric builds of Sodium and of the mods that plug into it.
 
 **This is a research project at version 0.3.0.** There is no support, no roadmap, and things will change.
 
-Forbric is not affiliated with Mojang, FabricMC, MinecraftForge or NeoForged.
+Neobric is not affiliated with Mojang, FabricMC, MinecraftForge or NeoForged.
 
 ---
 
@@ -252,8 +252,8 @@ Forbric is not affiliated with Mojang, FabricMC, MinecraftForge or NeoForged.
 
 **Your mod does not need to change.** It calls the genuine Fabric API, MinecraftForge or NeoForge classes,
 so there is no compatibility layer to code against. I do not want other mods to need changes just to
-work with Forbric. What Forbric re-implements is the loader: class
-loading, mod discovery, load order, the lifecycle, the Mixin service, and Fabric Loader's API (Forbric
+work with Neobric. What Neobric re-implements is the loader: class
+loading, mod discovery, load order, the lifecycle, the Mixin service, and Fabric Loader's API (Neobric
 carries Fabric Loader's public API types, which keep FabricMC's copyright, and implements them; Fabric
 Loader itself never runs). The game is different too: the installer builds one merged game jar from both
 Forge families' patches. What this means for your mod:
@@ -261,15 +261,15 @@ Forge families' patches. What this means for your mod:
 - **The game is one merged jar.** Where MinecraftForge and NeoForge patched the same method (about a
   thousand of them), only one version was kept: NeoForge's in all but five, MinecraftForge's in those
   five. An event whose call was lost that way — nearly always a MinecraftForge one, plus a few NeoForge
-  ones such as item tooltips and screen opening — reaches your listener only if Forbric re-emits it, and
+  ones such as item tooltips and screen opening — reaches your listener only if Neobric re-emits it, and
   one without a bridge never fires ([introduction.md §8](introduction.md#8-event-bridges)). Events whose
-  call survived the merge fire as usual. The coremods NeoForge itself ships are not loaded; Forbric
+  call survived the merge fire as usual. The coremods NeoForge itself ships are not loaded; Neobric
   applies their rewrites itself.
-- **Mixins are applied to that merged code.** Forbric relaxes mods' mixin configs (`required: false`,
+- **Mixins are applied to that merged code.** Neobric relaxes mods' mixin configs (`required: false`,
   `defaultRequire: 0`), so an injector whose target is missing does nothing instead of failing, unless it
   sets `require` itself. It moves an injector whose target moved, and drops a whole mixin when none of its
   targets exist ([§7](introduction.md#7-mixin-on-the-merged-base)).
-- **Start-up runs in Forbric's order**, close to but not the same as each loader's native order
+- **Start-up runs in Neobric's order**, close to but not the same as each loader's native order
   ([§3](introduction.md#3-boot-order)).
 - **Start-up extensions are not supported:** MinecraftForge's ModLauncher services
   (`ITransformationService`, `ILaunchPluginService`) and `coremods.json`, NeoForge's
@@ -278,7 +278,7 @@ Forge families' patches. What this means for your mod:
 
 More detail:
 
-- [introduction.md](introduction.md) — how Forbric works inside, for developers: boot order, how the
+- [introduction.md](introduction.md) — how Neobric works inside, for developers: boot order, how the
   three kinds of mods are loaded together, what the installer builds, and how it is tested.
 - [forbric-kernel/README.md](forbric-kernel/README.md) — a shorter summary of the kernel, which is what
   the installer installs.
@@ -287,8 +287,8 @@ To build the kernel from source you need `git` and a JDK 21 or newer. The kernel
 own Gradle build; boot-side compilation does not require the Fabric substrate:
 
 ```bash
-git clone https://github.com/Ray-T-r/Minecraft-Forbric-mod-loader.git
-cd Minecraft-Forbric-mod-loader
+git clone https://github.com/Ray-T-r/Minecraft-Neobric-mod-loader.git
+cd Minecraft-Neobric-mod-loader
 cd forbric-kernel && ./gradlew build
 ```
 

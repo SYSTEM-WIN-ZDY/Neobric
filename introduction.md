@@ -1,8 +1,8 @@
-# Forbric — architecture and internals
+# Neobric — architecture and internals
 
 English | [简体中文](introduction.zh-CN.md)
 
-For mod and loader developers. This document is precise rather than gentle: it states what Forbric does, in the
+For mod and loader developers. This document is precise rather than gentle: it states what Neobric does, in the
 order it does it, naming the real types and files. It describes the **`main` branch**, not a release; for what a
 release contains and how a player installs it, read the [README](README.md).
 
@@ -12,14 +12,14 @@ release contains and how a player installs it, read the [README](README.md).
 > FancyModLoader driven alongside it). It no longer runs in an installed instance and no longer builds anything the
 > kernel runs on; it still holds test inputs — see [§14](#14-what-forbric-loader-is-still-for).
 >
-> **MinecraftForge is gone.** Forbric runs Fabric and NeoForge mods on NeoForge 26.2.0.93's own patched game. Until
+> **MinecraftForge is gone.** Neobric runs Fabric and NeoForge mods on NeoForge 26.2.0.93's own patched game. Until
 > Stage 4 of dropping MinecraftForge it also ran traditional MinecraftForge mods, on a *merged base* that carried both
 > Forge families' patches in one jar; that base, the tools that built it, the MinecraftForge carrier and every repair
 > that existed only for MinecraftForge or only for the merge are deleted. A jar that can only load as a MinecraftForge
 > mod is refused by name (§5.3). The last tree with MinecraftForge is the tag `tri-eco-26.2-final`; what Stage 4 removed,
 > kept and measured, change by change, is in
 > `forbric-kernel/run/compat/reports/2026-10-30-forge-removal-baseline/`. Some identifiers still carry the old names
-> (`MergedBase…`, `ForbricMergedBaseCompatTransformer`, "Forge-family"); renaming them is a later step, and where this
+> (`MergedBase…`, `NeobricMergedBaseCompatTransformer`, "Forge-family"); renaming them is a later step, and where this
 > document names one it means the class as it is now.
 
 Terminology:
@@ -31,7 +31,7 @@ Terminology:
 | **base** | `patched-mc-neoforge-26.2.jar`: Minecraft 26.2 with NeoForge 26.2.0.93's binary patches, built by NeoFormRuntime exactly as NeoForge builds it (§2.3). Called "the merged base" in older text and in some identifiers: until Stage 4 the base was a merge of both Forge families' patched games |
 | **carrier** | NeoForge's runtime jar (`neoforge-runtime.jar`), loaded as a passive ABI provider — its classes exist, its loader lifecycle never runs |
 | **vanilla reference** | `vanilla-reference-26.2.jar`, a resources-only sidecar recording how vanilla compiled each class the base changed; the Fabric half of §7.4's native body (§2.3) |
-| **boot side / game side** | code loaded by the system class loader vs. code defined by `ForbricClassLoader` |
+| **boot side / game side** | code loaded by the system class loader vs. code defined by `NeobricClassLoader` |
 | **guest** | anything belonging to a third-party mod (guest mixin, guest jar) |
 | **native** | what a mod gets on its own loader: vanilla 26.2 under Fabric Loader for a Fabric mod, NeoForge's own patched 26.2 for a NeoForge mod. Every repair is judged against it (§16.1) |
 
@@ -60,7 +60,7 @@ and so are Fabric's (`KernelMappingResolver`'s javadoc records a constant-pool s
 no intermediary symbols). The kernel runs identity mapping: `TransformContext(…, "named")`, and
 `KernelMappingResolver` answers every lookup with its input.
 
-Nor are mod APIs. Forbric does not re-implement the Fabric API or NeoForge's API: a mod calls the genuine Fabric
+Nor are mod APIs. Neobric does not re-implement the Fabric API or NeoForge's API: a mod calls the genuine Fabric
 API mod it installed, and the genuine NeoForge classes from the carrier. What the kernel owns is the part a loader
 owns — class loading, discovery, the lifecycle, the registration window, and Fabric Loader's own API (§5.1) — plus
 the adaptations that let Fabric mods run on NeoForge's game. One of them reproduces behaviour instead of calling it:
@@ -77,9 +77,9 @@ system class loader  (BOOT side)
  │                                 access,metadata,mapping,interop,ui,util,soak,linkcheck}, net.forbric.api,
  │                                 vendored net.fabricmc.api / net.fabricmc.loader surface
  └─ its dependencies               ASM, sponge-mixin, SAT4J, NightConfig, tiny-remapper, class-tweaker, mapping-io
-     │  new ForbricClassLoader(owned, parent)
+     │  new NeobricClassLoader(owned, parent)
      ▼
-ForbricClassLoader  (GAME side — the only loader that defines game/ecosystem classes)
+NeobricClassLoader  (GAME side — the only loader that defines game/ecosystem classes)
  owned jars, in this order (KernelOwnedClasspath.compose):
    1. patched-mc-neoforge-26.2.jar         --gameJar
    2. neoforge-runtime.jar                  --runtimeJar   (the carrier)
@@ -107,9 +107,9 @@ jar built without its game half, or a renamed game-side method, fails before the
 middle of a mod's construction. Everything on the game side is compiled: the one class that used to be emitted at
 runtime (`KernelHudLayer`, for the Fabric HUD bridge) was retired with that bridge.
 
-### 2.2 `ForbricClassLoader` and the delegation table
+### 2.2 `NeobricClassLoader` and the delegation table
 
-`classloading.ForbricClassLoader` is a flat, JPMS-free `URLClassLoader`. `loadClass` consults
+`classloading.NeobricClassLoader` is a flat, JPMS-free `URLClassLoader`. `loadClass` consults
 `DelegationPolicy`, in order:
 
 - **ALWAYS_PARENT** — the JDK, ASM (`org.objectweb.asm.`), Mixin (`org.spongepowered.asm.`), log4j/slf4j,
@@ -144,7 +144,7 @@ JourneyMap and spark locate their own jar through it). Other duties of the loade
 
 ### 2.3 The three game artifacts
 
-None of them is in the repository or in any Forbric download: two embed Mojang's and NeoForge's code, and the third is
+None of them is in the repository or in any Neobric download: two embed Mojang's and NeoForge's code, and the third is
 measured from Mojang's jar. They are built on the machine that runs them — by the installer for players (§13), by
 `tools/dev.py prepare` (the installer's own pipeline, `DevPrepare`) for developers (§16).
 
@@ -194,7 +194,7 @@ server rejects `--gameDir`, so `KernelBoot` strips it on that side. The game ver
    `neoforge.mods.toml`; a jar with only the manifest is reported as a NeoForge mod), and NeoForge must be carried by
    something the launch owns. A failure logs each problem and the fix (rerun the installer with *Built artifacts*
    empty) and stops with exit code `2`; `-Dforbric.launchInputCheck=off` only warns. When this kernel is launched
-   over an install made by Forbric 0.3.x or earlier (or by a 0.4.0-dev build from before MinecraftForge was removed),
+   over an install made by Neobric 0.3.x or earlier (or by a 0.4.0-dev build from before MinecraftForge was removed),
    that install is recognised first, by any of three plain
    signals — the base's `Block` implements a `net/minecraftforge/` interface, the base embeds
    `META-INF/forbric/native-reference/FORGE/index.tsv`, or a `--runtimeJar` is a complete MinecraftForge carrier — and
@@ -225,7 +225,7 @@ server rejects `--gameDir`, so `KernelBoot` strips it on that side. The game ver
    their own `net.neoforged.*`/`net.minecraftforge.*`), `FabricApiModuleLossAudit`, `FieldDriftAudit`,
    `MergedBaseUncalledMethods.scanGuests`, `AbiLinkAudit` (Forge-family classes named by a jar that exist in no
    carrier, base or installed jar).
-10. **Class loader** — `new ForbricClassLoader(owned, bootLoader)`, rescue jars, jar families,
+10. **Class loader** — `new NeobricClassLoader(owned, bootLoader)`, rescue jars, jar families,
     `LoaderProbePolicy.bindGuestLoader`, `KernelFabricLauncher.install` (a mod's `addToClassPath` lands here).
 11. **Transform chain** — 94 `chain.register(…)` call sites (§6).
 12. `loader.setTransformer((name, bytes) -> chain.applyBeforeMixin(name, bytes, ctx))`; the context class loader
@@ -249,7 +249,7 @@ server rejects `--gameDir`, so `KernelBoot` strips it on that side. The game ver
     rule), run where genuine FML runs them: first, before the game makes its window. Sodium's NeoForge build keeps
     its pre-launch checks, graphics-adapter probe and driver workarounds there. A provider that throws costs its jar
     (ERROR, every mod of that jar FAILED), not the launch; `-Dforbric.graphicsBootstrappers=off`. NeoForge's
-    `FMLConfig` says `earlyWindowControl=false`, as a genuine NeoForge with the early window off would: Forbric opens
+    `FMLConfig` says `earlyWindowControl=false`, as a genuine NeoForge with the early window off would: Neobric opens
     no early window at startup. When mod loading stops before the game has a window, `NeoFatalErrorWindow` opens the
     early window NeoForge would have had, only then, so NeoForge's own error screen shows the failure as natively
     (`-Dforbric.fatalErrorWindow=off` leaves NeoForge's message-box fallback; §3.4).
@@ -387,7 +387,7 @@ Fabric and NeoForge need opposite states in the constructor, so the kernel has t
 
 ### 4.1 Reading manifests
 
-- `discovery.ForbricModDiscoverer` classifies a jar by descriptor — `fabric.mod.json`, `META-INF/mods.toml`,
+- `discovery.NeobricModDiscoverer` classifies a jar by descriptor — `fabric.mod.json`, `META-INF/mods.toml`,
   `META-INF/neoforge.mods.toml` — and reports *every* manifest a jar carries. Which one loads is policy (§4.2); a
   MinecraftForge manifest is read only so the refusal can judge the jar (§5.3).
 - `metadata.forge.ModsTomlParser` (clean-room; NightConfig for TOML lexing) with `ForgeModsToml`,
@@ -410,13 +410,13 @@ Fabric and NeoForge need opposite states in the constructor, so the kernel has t
   and the kernel keeps it because its NeoForge walk has always taken both directories. A jar reached both ways is
   kept, whichever route the walk took first. One departure from native: when a mod the kernel loads hard-requires an
   id and nothing that loads meets the requirement, the left-out copies that meet it are kept, with whatever bundles
-  them on the way to a loaded parent, and a WARN `[Forbric/JiJ] nested <id> <version> in <parent> loaded although
+  them on the way to a loaded parent, and a WARN `[Neobric/JiJ] nested <id> <version> in <parent> loaded although
   Fabric Loader would leave it out (<reason>): <dependent> requires <id> <range>, and nothing else installed meets
   that` says so. When no installed copy meets it and nothing that loads provides the id at all, every left-out copy
   is kept, as the kernel loaded it before the rule, and the WARN ends `<dependent> requires <id> <range>; no installed
   build meets that, and no other <id> would load` instead. For a mod in `mods/` native refuses to start there; the
   kernel loads such a mod even with a dependency missing, so leaving the provider out would only take that dependency
-  away. Every mod that stays left out gets one `[Forbric/JiJ] nested <id> <version> in <parent> left out: <reason>`
+  away. Every mod that stays left out gets one `[Neobric/JiJ] nested <id> <version> in <parent> left out: <reason>`
   line, including what it bundles: a left-out jar is still opened, so a loaded mod's need for something inside it is
   seen. Jars in `mods/` are never judged; `fabricloader`/`mixinextras` ranges, unreadable ranges and dependencies
   nothing installed meets do not leave anything out. Without a plan (`-Dforbric.crossJarArbitration=off`),
@@ -565,7 +565,7 @@ classpath (first-URL-wins would otherwise let it shadow the winner and contribut
 - `ModConstructionOrder` orders NeoForge construction topologically — a mod after everything it requires or
   declares `AFTER`; ties alphabetical; cycles named, not broken silently (`-Dforbric.modOrder=name` restores
   file-name order). The boot log gives the verdict every time the order was applied, not only when a class moved: a
-  line that begins `[Forbric/Order] construction order is dependency order`, whether the classes had to move or were
+  line that begins `[Neobric/Order] construction order is dependency order`, whether the classes had to move or were
   found in that order already (gate-m9 and `run/compat/assert.sh` look for exactly that sentence;
   `ConstructionOrderVerdictTest`); with ordering switched off, or when the order names none of the classes being
   constructed, another line says so. One case is still silent: an empty order writes no line, and
@@ -667,7 +667,7 @@ classpath (first-URL-wins would otherwise let it shadow the winner and contribut
 
 ### 5.3 MinecraftForge — refused
 
-Forbric no longer loads traditional MinecraftForge mods. Nothing of MinecraftForge's runtime is on the classpath, and
+Neobric no longer loads traditional MinecraftForge mods. Nothing of MinecraftForge's runtime is on the classpath, and
 the kernel's MinecraftForge machinery (identity seeding, mod construction, loading states, capabilities, enum
 extensions, field getters, fluid types and entity-fluid state, configs, the event forward pass of §8) is deleted. What
 is left is the judgement and the refusal:
@@ -694,11 +694,11 @@ is left is the judgement and the refusal:
   client's question.
 - **Data a MinecraftForge build stored** — swapping a mod's MinecraftForge build for its NeoForge build loses what the
   two builds store differently, as the same swap between the native loaders loses it (for example tombstone's
-  `ForgeCaps` and MinecraftForge's own `forge:swim_speed` attribute). Forbric does not migrate it; gate-m59 pins those
-  rows (`canary/forge-swap/expected-losses.tsv`) and holds every loss Forbric itself would cause at zero for the mods it
+  `ForgeCaps` and MinecraftForge's own `forge:swim_speed` attribute). Neobric does not migrate it; gate-m59 pins those
+  rows (`canary/forge-swap/expected-losses.tsv`) and holds every loss Neobric itself would cause at zero for the mods it
   drills. Three of the file's six rows are measured lost on the native swap too; the other three have no native row
   and are judged from the mod's code (`NO NATIVE ROW`).
-- **An old install** — a profile written by Forbric 0.3.x or earlier names its own kernel version
+- **An old install** — a profile written by Neobric 0.3.x or earlier names its own kernel version
   (v0.3.1-beta2's names `net.forbric:forbric-kernel:0.3.1-beta2`), so it keeps launching that old kernel, which never runs this check; rerunning the new
   installer over the same game directory replaces it, and the installer removes what the old one left behind (§13).
   When the new kernel is handed an old install's game base (a kernel jar swapped in by hand, or two 0.4.0-dev builds
@@ -753,7 +753,7 @@ What `KernelBoot` registers (94 call sites; some conditional):
 | --- | --- |
 | `ENV_STRIP` | `EnvironmentStripTransformer` |
 | `ACCESS` | `ClassTweakerTransformer` (Fabric), `access.AccessTransformer` built from every NeoForge mod jar's **and the carrier's** `META-INF/accesstransformer*.cfg` — the carrier's AT is what the base needs too, as natively |
-| `COREMOD` | 89 registrations: the loader-probe rewriter, the Mixin-weaver slot (`FmlContextLoaderRewriter`, `ModuleClassLoaderInitInjector`), `GuestMixinPluginGuard`, the lifecycle redirect, `ForbricMergedBaseCompatTransformer`, `VanillaMemberTwinInjector`, and most of the 69 `*Injector` classes in `transform/`, each repairing one named seam between Fabric and NeoForge's game or restoring one vanilla behaviour |
+| `COREMOD` | 89 registrations: the loader-probe rewriter, the Mixin-weaver slot (`FmlContextLoaderRewriter`, `ModuleClassLoaderInitInjector`), `GuestMixinPluginGuard`, the lifecycle redirect, `NeobricMergedBaseCompatTransformer`, `VanillaMemberTwinInjector`, and most of the 69 `*Injector` classes in `transform/`, each repairing one named seam between Fabric and NeoForge's game or restoring one vanilla behaviour |
 | `FABRIC_BUILTIN` | `RestoredAccessTransformer` (re-applies access to members COREMOD restored), `MergedBaseFrameRecomputer` (recomputes the stack-map frames of every class that has a reference-typed frame — the game's libraries' classes as well as guests' — from the class files actually present, and keeps the recomputed class only where a declared frame disagrees with that hierarchy. Where a join on the way needs a type no class file gives, `java/lang/Object` stands in for that join, the frames inferred over it are never kept, and the class is handed on as it came: without a word when every reference frame it declares was compared and accepts what was inferred for it, with a report to `Caught` otherwise — as also where a type a frame declares has to be looked up and cannot be read, or a hierarchy loops or runs past the walk's bound; §19) |
 
 The post-Mixin stage (`KernelMixinBootstrap`) is a fixed composition:
@@ -765,7 +765,7 @@ Mixin (via MixinWeaverSlot) → NativeCoremodParity → PostMixinFixups → Regi
 
 Notable repairs by family (read each class's javadoc for the case that motivated it):
 
-- **Base invariants** — `ForbricMergedBaseCompatTransformer` (the name is the old one; every repair in it is about
+- **Base invariants** — `NeobricMergedBaseCompatTransformer` (the name is the old one; every repair in it is about
   NeoForge's base): vanilla's `KeyMapping.MAP` back as a view of the mappings by key (`KernelKeyMappingMap`; NeoForge
   re-types the field to its `KeyMappingLookup`, and LiquidBounce reads it on every key press in a screen), vanilla's
   `FriendlyByteBuf.writeByte(int)` called again where NeoForge's recompile bound a byte-typed call to its extension's
@@ -859,7 +859,7 @@ Notable repairs by family (read each class's javadoc for the case that motivated
 
 Transformers that promise to land on a class declare it (`AnchorSet`); `AnchorLedger` reports a class that
 passed through without being changed (a **Miss**, logged at ERROR immediately) and, at the census landmark,
-classes never loaded: `[Forbric/Anchor] N of M declared repair(s) landed; …, and H hedge(s) correctly found nothing to
+classes never loaded: `[Neobric/Anchor] N of M declared repair(s) landed; …, and H hedge(s) correctly found nothing to
 do`, followed by one INFO line per hedge naming it and what it is kept for (`hedge <transformer> on <class> found
 nothing to do; it is kept for: …`), so a hedge count can be traced to its claim. A hedge is a repair declared as
 possibly idle; gate-m1's zero-mod boot on NeoForge's base read `71 of 107 … 0 hedge(s)` at `9cd04fc1`. `RepairDriftCensus` (`run/compat/repair-drift.sh`) replays the claims against a *candidate*
@@ -877,8 +877,8 @@ it is marked as history.
 
 ### 7.1 The kernel is the Mixin service
 
-`mixin.ForbricMixinService` is registered through `META-INF/services/org.spongepowered.asm.service.IMixinService`
-(with `ForbricMixinServiceBootstrap` and `ForbricGlobalPropertyService`); the Mixin library is Fabric's fork
+`mixin.NeobricMixinService` is registered through `META-INF/services/org.spongepowered.asm.service.IMixinService`
+(with `NeobricMixinServiceBootstrap` and `NeobricGlobalPropertyService`); the Mixin library is Fabric's fork
 (`net.fabricmc:sponge-mixin`, `mixin_version` in `gradle.properties`), and MixinExtras is the kernel-bundled
 `mixinextras-fabric` (game-side, because its generated `LocalRef` classes must share the game's loader).
 `KernelMixinBootstrap.init` binds the service, registers every config, installs `KernelMixinErrorHandler`, installs
@@ -933,7 +933,7 @@ the capture again.
 
 Until this, the kernel raised such mods to 0.10.0 (`RELOCATION_FLOOR`). Without that floor, the pure-Fabric server A/B
 (130 mods alone, then the 159-jar pack for 1200 ticks) still matches native Fabric: 126 pass on both, the same 4 fail
-on both, none fails on Forbric alone. The 127 sessions that reached Mixin include the 12 with configs the floor
+on both, none fails on Neobric alone. The 127 sessions that reached Mixin include the 12 with configs the floor
 raised, and each logs the same Mixin warnings and the same unattached injectors as with the floor. The client
 gate (gate-m9, 13 of its configs now at 0.9.2) gives the same result as before. No Fabric mod in the local corpus
 that gets 0.9.2 has a TAIL locals capture at all, so the landing is for the shape rather than for a mod seen so far.
@@ -951,7 +951,7 @@ registration order only breaks ties, so the least-proven set becomes the outer w
 
 ### 7.2 What happens to a guest config before Mixin reads it
 
-`ForbricMixinService` rewrites each config's JSON:
+`NeobricMixinService` rewrites each config's JSON:
 
 1. **Whole-config gate** — `MixinConfigPolicy.isDisabled`: the built-in list in `MergedBaseMixinCompat`
    (`-Dforbric.mergedBaseCompat=off` drops it; `-Dforbric.enableMixinConfigs` forces one back),
@@ -1179,7 +1179,7 @@ helpers of its own mixin. apoli-legacy's avian sleep veto and Fabric API's sleep
 (`MODIFY_SLEEPING_DIRECTION`) cancel the lambda that way, so NeoForge's `CanPlayerSleepEvent` sees their problem as it
 sees vanilla's and `startSleepInBed` returns it. apoli cancels with `Either.left(null)`, which that hook cannot read:
 it throws inside `startSleepInBed`. On vanilla's `BedBlock` path both games fail (on apoli's own, `BedBlock` throws on
-the null problem's `message()`), but on Forbric a caller that checks for a null problem — another mod's sleeping bag
+the null problem's `message()`), but on Neobric a caller that checks for a null problem — another mod's sleeping bag
 or bed — fails too, as it did before the census. On a whole `RENAME` a handler that shares a value moves only with
 every handler of its mixin that shares it in the same method. On the bytes alone R3 had moved injectors into unrelated
 methods of the same shape (text_styles' colour hook onto the shadow colour, ViaFabricPlus' item-use and hotbar-key
@@ -1244,7 +1244,7 @@ they are derived from NeoForge's own base and carry no MinecraftForge row. A wra
 the mixin class to the name, so two mixins on one target with the same handler name do not merge into one body.
 `MixinFitLivenessCensusStagedTest` also keeps a census of the anchors a Fabric mixin names that resolve on stock 26.2
 and not on the base as the kernel judges it. Only fabric-api's lines are asserted (a new one fails the build);
-any other corpus named in `FORBRIC_ANCHOR_PACKS` is report-only (`build/reports/vanilla-anchor-census.txt`) — nothing
+any other corpus named in `NEOBRIC_ANCHOR_PACKS` is report-only (`build/reports/vanilla-anchor-census.txt`) — nothing
 fails on a third-party mod's line, so someone has to read the report.
 
 #### 7.4.1 Native equivalence — general mechanisms instead of special cases
@@ -1363,7 +1363,7 @@ counts as its installed jar, and two jars of one mod id as one mod:
 | R4 | a `@Redirect` and another mod's `@WrapOperation`/`@ModifyExpressionValue` on one call | note |
 
 A wildcard/regex selector or a bare name on an unreadable target makes no claim; slices are not read. At boot
-(§3.2 step 17) it reads each config as `ForbricMixinService` served it to Mixin, after the kernel's drops, and
+(§3.2 step 17) it reads each config as `NeobricMixinService` served it to Mixin, after the kernel's drops, and
 records one `SUSPECTED` finding per mod and conflict, id `mixin-overlap:<owner>.<name><desc>[@<at>]`, the detail
 naming the other mod; it logs counts and elapsed ms (`-Dforbric.mixinOverlapLint=off` skips it). When a crash
 stack passes through a method with a recorded conflict, `CrashAttribution` names both mods. Offline:
@@ -1430,7 +1430,7 @@ The kernel's own assets (the Mods button icon) ride in `forbric-kernel-runtime.j
 
 ### 9.3 Pack metadata written for three loaders at once
 
-A multiloader `pack.mcmeta` carries a section per loader, and on Forbric all three parsers read it.
+A multiloader `pack.mcmeta` carries a section per loader, and on Neobric all three parsers read it.
 `KernelPackMetadata` + `PackMetadataFailSoftInjector` keep an unparsable foreign section from dropping the whole
 pack; `PackOverlayMutabilityInjector` (repair) and `NullPackGuardInjector` (backstop) handle NeoForge's overlay
 merge mutating a list fabric-api has frozen (`KernelPackRepair` documents both).
@@ -1475,7 +1475,7 @@ merge mutating a list fabric-api has frozen (`KernelPackRepair` documents both).
   were not registered" for such a value), `util.KernelUnboundHolderData` WARNs once per such value (at most 64, then
   one line), naming it, its registry and the asking stack — the throw native NeoForge would have given is still reported,
   but the lookup still answers "no data". The WARN says the value was not registered when its registry closed, not
-  that it never will be: a registry can be unfrozen, and Forbric reopens them for the Fabric client entrypoints.
+  that it never will be: a registry can be unfrozen, and Neobric reopens them for the Fabric client entrypoints.
 - **Worldgen** — NeoForge's biome and structure modifiers run in its single modifier pass; `NativeCoremodParity`,
   `BiomeInfoRebaseInjector`, `BiomeLateWriteInjector` make the modified views read, and NeoForge's structure modifiers
   apply again when a Fabric mod adds a feature (`FeaturesPerStepRefreshInjector`, §6). gate-m31 holds zero-mod
@@ -1509,7 +1509,7 @@ it when it came in nested.
 A Fabric mod's config screen is declared in exactly one place: a `"modmenu"` entrypoint implementing Mod Menu's
 `com.terraformersmc.modmenu.api.ModMenuApi`. That interface belongs to the Mod Menu mod, so with Mod Menu absent the
 entrypoint class cannot even link. When an installed Mod Menu is found, it is asked, as before. Otherwise
-`boot.ModMenuApiStandIn` hands `ForbricClassLoader.putGeneratedClass` a stand-in for the five API types and the
+`boot.ModMenuApiStandIn` hands `NeobricClassLoader.putGeneratedClass` a stand-in for the five API types and the
 `util.NullScreenFactory` their default returns (Mod Menu 20.0.3's exact public shape, compiled from `src/modmenuApi/java`
 and shipped as `.class.bin` resources in the game-side jar). The
 loader defines offered bytes only after every owned jar has missed the class, so a real Mod Menu still wins. On the client
@@ -1658,7 +1658,7 @@ every `catch` in `src/main` and `src/runtime` either rethrows or reports to `Cau
 (not under an `if`). `EveryCatchIsVisibleTest` scans the sources and fails on any other catch; there is no allowlist.
 
 - `Caught.warn/error(t, format, args)` — a failure the kernel carried on from. Logged at that level with the
-  `[Forbric/Caught]` prefix and the catch site (`Class.method:line`): the full stack trace the first time a site is
+  `[Neobric/Caught]` prefix and the catch site (`Class.method:line`): the full stack trace the first time a site is
   hit, then one line per occurrence. The same message at the same site is printed 20 times
   (`-Dforbric.caught.printedPerSite`) and then counted; a message the site has not said before is always printed (up
   to 100 per site), so one forwarding helper still names every event that failed. Reflection's
@@ -1667,7 +1667,7 @@ every `catch` in `src/main` and `src/runtime` either rethrows or reports to `Cau
   this shape", text a mod wrote that is not a valid value, an exception handed on as a value to code that reports
   it. Counted, logged only under `-Dforbric.debug`. When the cause chain of an "expected" exception holds an
   exception only a bug throws (`NullPointerException`, `ClassCastException`, an index out of bounds outside ASM's
-  analysis frames, …) thrown by Forbric's own code, it is reported as a failure instead: ASM's `Analyzer` wraps
+  analysis frames, …) thrown by Neobric's own code, it is reported as a failure instead: ASM's `Analyzer` wraps
   whatever its interpreter threw in the very `AnalyzerException` a recogniser expects. The same holds for
   `Caught.Invariant`, which every registry throws when it already holds a different value under the key it is
   given (`RegistryConflictsAreInvariantsTest` keeps it so): repairs register from inside their "not this shape"
@@ -1677,17 +1677,17 @@ A recogniser that declines by throwing gives the decline an exception type of it
 `Unproven`) and catches that one as `expected`, ahead of the `warn` for everything else: to a single catch, an
 `IllegalArgumentException` the recogniser throws on purpose looks the same as one a bug throws.
 
-A summary (`[Forbric/Caught] summary …`, one line per failure site with its count) is logged when loading
-finishes and again at JVM exit. With `FORBRIC_CAUGHT_FILE` (or `-Dforbric.caught.file`) naming a file, each failure
+A summary (`[Neobric/Caught] summary …`, one line per failure site with its count) is logged when loading
+finishes and again at JVM exit. With `NEOBRIC_CAUGHT_FILE` (or `-Dforbric.caught.file`) naming a file, each failure
 site is also appended there on first hit, and its count at exit.
 
 Tests and gates both read it. `CaughtErrorsExtension` (loaded for every unit test through META-INF/services) fails
 a test during which the kernel caught a failure, unless the test says it causes it with `@ExpectCaught("<what the
 failure says>")`; on a method, every named failure must also happen. `run/lib.sh` gives each gate its own
 `build/caught/<gate>.<pid>.tsv`, exports it to every JVM the gate starts, and at exit prints `[kernel] CAUGHT …` with
-each site, its message and its count; `FORBRIC_CAUGHT_STRICT=1` turns any of them into a red gate. A gate started by
+each site, its message and its count; `NEOBRIC_CAUGHT_STRICT=1` turns any of them into a red gate. A gate started by
 a gate reports through it: m33, m35, m37, m38, m39 and m40 start their servers by running themselves again under
-`evidence.py`, and that inner run inherits the file together with `FORBRIC_CAUGHT_GATE` (the owner's name and pid),
+`evidence.py`, and that inner run inherits the file together with `NEOBRIC_CAUGHT_GATE` (the owner's name and pid),
 writes into it and prints nothing; a leftover variable whose owner is dead, or a file exported with no owner, is not
 inherited (`LibCaughtContractTest`; its strict case passes with the inner run keeping a file of its own too, since
 the stub's outer gate ends on the inner run and takes its exit status, so that the outer gate turns red for an inner
@@ -1741,7 +1741,7 @@ vanilla 26.2.jar + patched-mc-neoforge ──→ vanilla-reference     (resource
   (in-process, JDK only).
 - **Link check.** `LinkCheckTool` unpacks `forbric-link-check.jar` (the kernel's own `net.forbric.kernel.linkcheck.LinkCheck`
   and ASM's core, carried as a resource in every installer build, slim ones included, because the check runs before
-  any of Forbric's jars are staged) to `.forbric-build/tools/` and runs it twice, judging first the base's members,
+  any of Neobric's jars are staged) to `.forbric-build/tools/` and runs it twice, judging first the base's members,
   then the carrier's, each run scanning both jars. It judges with JVM semantics: existence of classes, fields and
   methods, access from the referring class (private and nestmates, package, protected, public), writes to final
   fields and overrides of final methods, and every invokedynamic bootstrap and method-handle constant. Every violation
@@ -1753,7 +1753,7 @@ vanilla 26.2.jar + patched-mc-neoforge ──→ vanilla-reference     (resource
 - `--artifacts DIR` ("Built artifacts (leave empty)" in the window) is for developers only and skips the build.
   `GameArtifacts` takes the two jars from that directory alone and opens each before anything is downloaded or
   written: the base must be Minecraft 26.2 whose classes refer to `net/neoforged/` and to nothing of MinecraftForge
-  (a base that does is the merged base of Forbric 0.3.x or earlier); the runtime must hold NeoForge's core class and its
+  (a base that does is the merged base of Neobric 0.3.x or earlier); the runtime must hold NeoForge's core class and its
   mod loader (`FMLLoader`, `IModInfo`), name the pinned version as its manifest's main `Implementation-Version`
   (`Pins.NEOFORGE`), and not be a MinecraftForge runtime. Only then the link check, which on its own passes any jar
   that refers to nothing outside itself (issue #13). The vanilla reference is built from the supplied base.
@@ -1773,7 +1773,7 @@ vanilla 26.2.jar + patched-mc-neoforge ──→ vanilla-reference     (resource
 - game arguments `--gameJar <patched-mc-neoforge>`, `--runtimeJar <neoforge-runtime>` (one flag, one value: PCL2
   keeps only the last of a repeated flag), `--libraryPath <every vanilla library for this platform>`,
   `--nativeReference <vanilla-reference>` (its own flag, never a second `--gameJar`);
-- `libraries`: the bundled Forbric jar (`net.forbric:forbric-kernel:<installer version>`) and the kernel's
+- `libraries`: the bundled Neobric jar (`net.forbric:forbric-kernel:<installer version>`) and the kernel's
   third-party dependencies (from the kernel's own `printBootClasspath`), plus the three artifacts staged as
   `net.forbric:patched-mc-neoforge`, `net.forbric:neoforge-runtime` and `net.forbric:vanilla-reference`, each
   versioned `26.2-26.2.0.93`;
@@ -1806,13 +1806,13 @@ size, inode and time the same). About 16 MiB of the old version's files stay: NF
 (3.1 MiB) for 26.2.0.88 (re-measured on a real-player layout: 17 files, 15.6 MiB).
 `-Dforbric.installerCleanup=off` leaves everything (phase U's reverse control).
 
-### 13.3 Where Forbric's own jars come from
+### 13.3 Where Neobric's own jars come from
 
-The default build bundles them (`bundleForbric` writes `forbric-kernel-libraries.json` with SHA-1s). `-Pslim`
-builds carry none and fetch at install time through `RemoteSource`: Forbric's jars from the GitHub release, other
+The default build bundles them (`bundleNeobric` writes `forbric-kernel-libraries.json` with SHA-1s). `-Pslim`
+builds carry none and fetch at install time through `RemoteSource`: Neobric's jars from the GitHub release, other
 libraries from Maven first. `-PreleasePin` compiles `forbric-release.properties` (tag, repo, `manifestSha256`) into
 the jar — the digest of the manifest is the trust anchor, which is why release is two steps (`releaseAssets`,
-then the pinned slim build). `releaseAssets` depends on `bundleForbric` alone and refuses to write assets unless
+then the pinned slim build). `releaseAssets` depends on `bundleNeobric` alone and refuses to write assets unless
 `run/compat/evidence.py release-check` confirms the kernel jar is byte-identical to the accepted candidate; the release
 roles evidence binds are vanilla, the NeoForge base, the NeoForge runtime, the kernel, the kernel's game side and the
 vanilla reference.
@@ -1836,8 +1836,8 @@ shell pipeline under `forbric-loader/run`. What is left:
   builds the NeoForge canary from them), the mod sets in its run directories that gate-m0's discovery oracle reads, and
   the Fabric server launcher jar `native-controls.py prepare --family fabric` reads from its downloads.
 - **Fallbacks.** `forbric-kernel/build.gradle`'s staged root, `lib.sh` and `launch-kernel-*.sh` still fall back to
-  `forbric-loader/run` when no `FORBRIC_OLD` / `-Pforbric.stagedRoot` / `.dev` stage is given; such a stage is unstamped
-  and the tools that check provenance refuse it. Set `FORBRIC_OLD` to a stage `tools/dev.py prepare` made.
+  `forbric-loader/run` when no `NEOBRIC_OLD` / `-Pforbric.stagedRoot` / `.dev` stage is given; such a stage is unstamped
+  and the tools that check provenance refuse it. Set `NEOBRIC_OLD` to a stage `tools/dev.py prepare` made.
 - **Leftovers for Stage 5**, which deletes the directory: `run/build-merged-base.sh` (no CI step runs it any more;
   `tools/test_pins.py` and `LinkBaselineProvenanceTest` still read it), the old link baseline
   (`src/test/resources/merge/link-check-baseline.txt` and its `.provenance.json`; `LinkBaselineProvenanceTest` reads
@@ -1854,7 +1854,7 @@ kernel. The weld's design is documented in `forbric-loader/README.md` and `forbr
 ## 15. Repository layout
 
 ```
-Forbric/
+Neobric/
 ├── README.md                      player-facing, describes the latest release
 ├── introduction.md                this document, describes main
 ├── LICENSE, NOTICE
@@ -1917,7 +1917,7 @@ java -cp <boot-cp> net.forbric.kernel.boot.Main --scan --mods <dir> --report out
 ```
 
 - **Staged artifacts.** The game side compiles against a staged root's `neoforge-patched/patched-mc-neoforge-26.2.jar`
-  and `neoforge-runtime/neoforge-runtime.jar` (`-Pforbric.stagedRoot`, else `$FORBRIC_OLD/run`, else
+  and `neoforge-runtime/neoforge-runtime.jar` (`-Pforbric.stagedRoot`, else `$NEOBRIC_OLD/run`, else
   `forbric-kernel/.dev/staged/run` from `tools/dev.py prepare`), and its tests read the stage's
   `vanilla-reference/vanilla-reference-26.2.jar`; plus brigadier, datafixerupper and gson from a local Minecraft install, a fabric-api jar for the transfer modules (`-Pforbric.fabricApi`), and
   Team Reborn Energy 5.0.0 pinned by SHA-256 (`run/energy-api/energy-5.0.0.jar` or `-Pforbric.rebornEnergy`).
@@ -1994,13 +1994,13 @@ java -cp <boot-cp> net.forbric.kernel.boot.Main --scan --mods <dir> --report out
 | m56 | with no Mod Menu, Fabric mods' config screens open through the kernel Mods screen's Config button (own entrypoint, a provided factory, two mods carried inside a jar — one under the heading it names, positions read from the screen's own list widget), as do a universal jar's NeoForge screen, the game's options and NeoForge's own settings (its row named `NeoForge`, listed because the set has a NeoForge mod), all driven through the game's keyboard and mouse handlers (arrow keys, clicks, double clicks); `-Dforbric.modMenuStandIn=off` must take the Fabric canaries' buttons away; with Fabric canaries only, NeoForge's row must be absent. With Mod Menu installed (required: `M56_MODMENU`/`M56_FABRIC_API`, default `run/modmenu/`, else SKIP-FATAL), Mod Menu's API answers for the universal canary with its `fabric.mod.json` name and description and NeoForge's screen (its list screen is not opened), and Mod Menu's own factory answers the game's row once; `-Dforbric.modMenuForeignScreens=off` is that phase's control. Canaries built from `canary/modmenu-config` |
 | m57 | breathing, drowning, damage and liquids on NeoForge's game against native NeoForge: a dedicated server with the NeoForge canary plays 53 scenarios (NeoForge's breathe and drown listeners at three priorities, water breathing, Breath of the Nautilus alone in open air, water and a bubble column, a pig drowning in NeoForge's own liquid, the probe's player drowning through the damage chain, each liquid placed, taken up and poured with its bucket); each row is compared with the same jar on native NeoForge (`canary/forge-breath-drown/native-reference.json`, three agreeing native runs, regenerated by `run/compat/breath-drown.py reference`) |
 | m58 | a world the kernel at tag `tri-eco-26.2-final` wrote (built by `run/old-kernel.sh`) opens on this one and keeps what it held, judged on the files (`run/compat/world-snapshot.py`) and through the mods' own APIs, server and client, with a reverse control |
-| m59 | a world written with a mod's MinecraftForge build, opened with its NeoForge build, loses exactly what the same swap loses natively (`canary/forge-swap/expected-losses.tsv`) and nothing Forbric causes |
+| m59 | a world written with a mod's MinecraftForge build, opened with its NeoForge build, loses exactly what the same swap loses natively (`canary/forge-swap/expected-losses.tsv`) and nothing Neobric causes |
 | m60, m61, m62 | the Fabric-on-NeoForge adaptations in dedicated servers, each with its switch off as a red control: fabric-item-api's damage handler, BCLib's tag shears, the furnace remainder (m60); fabric-block-api's and Create Fly's flow vetoes on a neighbour change (m61); Carpet's 34 behaviour checks (m62) |
 
 - **Compatibility sweeps.** `run/compat/PROTOCOL.md` is the procedure for running random/popular Modrinth sets on
   a Windows machine through the installed profile (`push-and-run.sh`, `win/*.py`, `pick_mods.py`, `evidence.py`),
   plus static tools (`abi-audit.py`, `field-drift.py`, `fapi-usage.py`, `hook-worklist.sh`, `repair-drift.sh`,
-  `control-diff.sh` — same Fabric mods on native Fabric vs Forbric).
+  `control-diff.sh` — same Fabric mods on native Fabric vs Neobric).
 - **CI** (`.github/workflows/build.yml`): job `build` bootstraps and builds `forbric-loader/` (it goes with that
   directory in Stage 5). Job `kernel` (JDK 21, no game files) runs `./gradlew build -Pforbric.skipBaseline=ci-unstaged`
   in `forbric-kernel/`: the boot side compiles and the unit tests that need no game files run. About a third of the
@@ -2037,7 +2037,7 @@ measurement, and every repair of a mod's behaviour is held to three proofs:
    against; a probe or addon compiled against the mod moves with it (`--dependent`); a nested jar pinned by name and
    digest is pinned again. `verify` reads the renamed jar back with `javap` and checks it is a pure renaming;
    `compare` puts a run of the renamed jar beside a run of the original — the `-Dmixin.debug.export=true` census, the
-   `Mixing … into …` lines, the kernel's `[Forbric/…]` lines and compatibility report, probe files — with the new names
+   `Mixing … into …` lines, the kernel's `[Neobric/…]` lines and compatibility report, probe files — with the new names
    put back, and lists every difference. A repair passes when what remains is noise a second run of the original shows
    too (timing, spawn point, list order) or follows from the new id's shape (the underscore alias only an id with `-`
    gets). A mod that looks itself up by a literal id is renamed with its id kept. `ModRename.java` is the ASM half.
@@ -2048,7 +2048,7 @@ measurement, and every repair of a mod's behaviour is held to three proofs:
    and the warnings. The same instruction, run on the same executions, with the same effect, is equivalent; anything
    else is a named gap, or comes with a proof that no structural trigger can close it. The per-mod harness for this
    lives on the developer machine, not in the repository; `rename-mod.py census`/`compare`,
-   `run/compat/control-diff.sh`, `run/compat/native-controls.py` (native Fabric and NeoForge arms against a Forbric arm
+   `run/compat/control-diff.sh`, `run/compat/native-controls.py` (native Fabric and NeoForge arms against a Neobric arm
    booted from a stamped stage; native MinecraftForge stays only as an install, `prepare --family forge`, for gate-m59's
    swap oracle and gate-m57's reference) and `run/compat/breath-drown.py` (gate-m57's native reference: it runs the
    native servers itself and writes the reference only when all three runs of each agree on every stored field, and
@@ -2059,9 +2059,9 @@ The last round's results are in §19.
 ## 17. System properties
 
 Set with `-D` on the JVM. The installed profile sets none. There are 468 distinct `"forbric.*"` string literals in
-`src/main` and `src/runtime`, 86 of them retired names (`ForbricSwitches.RETIRED`: setting one changes nothing and logs
+`src/main` and `src/runtime`, 86 of them retired names (`NeobricSwitches.RETIRED`: setting one changes nothing and logs
 a WARN saying why, among them every MinecraftForge switch); a renamed switch's old name still works with a WARN
-(`ForbricSwitches.RENAMED`); almost every repair has an `-Dforbric.<name>=off` switch, and turning one off logs a
+(`NeobricSwitches.RENAMED`); almost every repair has an `-Dforbric.<name>=off` switch, and turning one off logs a
 WARN stating what is lost. Those switches exist for bisecting and for gates' negative controls. The ones a
 developer reaches for:
 
@@ -2074,9 +2074,9 @@ developer reaches for:
 | `forbric.dialogLanguage` | force the dialog's language (e.g. `ja`) |
 | `forbric.loadReportRewrite` | `off`: first write of `load-report.txt` wins |
 | `forbric.crashAnalysis` | `off`: no `crash-analysis.txt` |
-| `forbric.debug` | enable `ForbricLog.debug` lines (and the first `Caught.expected` line of each site) |
+| `forbric.debug` | enable `NeobricLog.debug` lines (and the first `Caught.expected` line of each site) |
 | `forbric.caught.printedPerSite` | how often the same caught failure is printed at one site before it is only counted (default 20, §12.5) |
-| `forbric.caught.file` | also append each caught failure site and its count to this file; `FORBRIC_CAUGHT_FILE` does the same and is what the gates set |
+| `forbric.caught.file` | also append each caught failure site and its count to this file; `NEOBRIC_CAUGHT_FILE` does the same and is what the gates set |
 
 **Arbitration and order**
 
@@ -2238,7 +2238,7 @@ Break one and the failure usually surfaces far from the cause.
   was caught by the kernel in any gate. There the unit suite stands as §16 gives it and `integrationTest` is red on the
   same five fixture tests and on nothing else; CI was green in all six jobs on `9a3cc817`, the commit after it, which
   differs from it in this document and its translation only; the soak has not run there. Also measured: a
-  pure-Fabric A/B against native Fabric found no Forbric-only difference the merged base did not have, and native
+  pure-Fabric A/B against native Fabric found no Neobric-only difference the merged base did not have, and native
   NeoForge A/B 3 of 3; worlds the old kernel wrote open whole (gate-m58), a mod swapped from its MinecraftForge build to
   its NeoForge build loses only what the native swap loses (gate-m59), zero-mod worldgen matches vanilla (gate-m31),
   hoppers into Fabric storages pass (gate-m52).
@@ -2306,7 +2306,7 @@ Located, not yet fixed (no impossibility proof):
   `FabricLoaderApiSurfaceTest` holds it to — where native reports the loader actually run (0.19.5), so Mod Menu's update
   checker announces an update native does not; the loader-nested `mixinextras` is the kernel's 0.5.4 (native 0.5.5),
   and the container's type is `builtin` (native `fabric`). Reporting a version the kernel does not implement would be
-  untrue, so this waits for the API itself to reach 0.19.5. The title screen also shows Forbric's own branding
+  untrue, so this waits for the API itself to reach 0.19.5. The title screen also shows Neobric's own branding
   line, `forbric-v<version> (N mods)` with N the jars in `mods/` (Mod Menu's count also takes in the mods bundled
   inside them), which moves Mod Menu's up one line; the owner chose to keep it.
 - Balm's `SCREEN_OPEN` hook (a modifier at each read of `Gui.screen`) attaches at 3 reads where native has 4: the
@@ -2319,7 +2319,7 @@ Located, not yet fixed (no impossibility proof):
   server, where vanilla draws only while it drowns. NeoForge's `baseTick` hands its breathing hook its consume
   amount up front, `air - decreaseAirSupply(air)`, and `decreaseAirSupply` calls `random.nextDouble()` whenever the
   `OXYGEN_BONUS` attribute is above zero; vanilla calls it only in its drowning branch (native NeoForge draws as
-  Forbric does). The air values are vanilla's — the amount is used only when the body does not
+  Neobric does). The air values are vanilla's — the amount is used only when the body does not
   breathe — but that entity's later random draws (movement, sounds, particles) are not. It can be closed as a trade-off,
   not built and not measured: around that one call in `baseTick`, keep the state of the entity's random, draw, and put
   the state back, then move the random on as the call did only where the hook uses the amount (the event left the body
@@ -2363,7 +2363,7 @@ Located, not yet fixed (no impossibility proof):
   (its 20 visual types, one of them twice) and CreativeCore "Could not load default style" during client setup, before
   the first resource reload; native NeoForge 26.2.0.93 logs the same lines at the same point (a native A/B on
   2026-11-20: EnhancedVisuals 1.8.29 and CreativeCore alone, 20 runs in 12 arms, six conditions on each engine; native
-  and Forbric had the same outcome in every condition). The lines are not harmless. EnhancedVisuals loads the textures
+  and Neobric had the same outcome in every condition). The lines are not harmless. EnhancedVisuals loads the textures
   again only on a HUD frame it draws for the player, which it never does for a creative player under the pack's
   `doEffectsInCreative=false`, and its rain effect then ends the client with
   `IllegalArgumentException: bound must be positive` the first time it fires in rain on the player; a join into rain on
@@ -2375,7 +2375,7 @@ Located, not yet fixed (no impossibility proof):
   most likely never runs server-side, because NeoForge's server path returns from `CommonHooks.onPlaceItemIntoWorld`
   before vanilla's tail (bytecode only, not measured).
 - Stopping like native, open: a Fabric `main` entrypoint that throws now ends a dedicated server with exit `1`, where
-  native Fabric's ends with exit `0` (neither starts a world; in the pure-Fabric A/B, Forbric's signature for the same four mods moved from `POLICY_STOP:78`
+  native Fabric's ends with exit `0` (neither starts a world; in the pure-Fabric A/B, Neobric's signature for the same four mods moved from `POLICY_STOP:78`
   to `EXIT:1`, verdicts unchanged; whether to keep that is an open owner question); a NeoForge mod whose required dependency failed still runs its later phases (natively the boot
   has stopped); still contained, where every other loading failure stops: NeoForge's "Config loading" listeners, a
   Fabric `preLaunch` entrypoint (its mod is marked FAILED) and a throwing Fabric injector at the moved freeze point
@@ -2392,7 +2392,7 @@ Located, not yet fixed (no impossibility proof):
   (`6184f46b`) and `bafdbdc8` all logged it. What initialises the class early is NeoForge's attribute events walking
   `ENTITY_TYPE`; the freeze before Fabric's freeze point now carries the holder (§3.4), and the 50-mod sweep's client
   runs with Better Nether (below) log no such WARN; not re-run on Windows. On the kernel that landed, every
-  client start that was not on macOS logged a `Caught` WARN, `[Forbric/Frames] cannot prove a frame repair for
+  client start that was not on macOS logged a `Caught` WARN, `[Neobric/Frames] cannot prove a frame repair for
   com.mojang.text2speech.Narrator`, with its stack trace and a line in both `Caught` summaries: measured on Windows,
   at `6184f46b` too; inferred for Linux from Minecraft's library rules, where no client has been run; a dedicated
   server does not load the class (the Windows server logs have no such line). It was a false alarm.
@@ -2409,7 +2409,7 @@ Located, not yet fixed (no impossibility proof):
   merge had taken off, the other (2026-10-17) turned its decline from a plain warning into a `Caught` report, and both
   were on `main` from 2026-10-23; the old kernel on that Windows machine predates both, which is why its log has no
   such line, and no release contains them. It turned no gate red: a gate goes red on a `Caught` report only under
-  `FORBRIC_CAUGHT_STRICT=1` or on the three messages that say an entity-attribute event did not finish (`caught_report`
+  `NEOBRIC_CAUGHT_STRICT=1` or on the three messages that say an entity-attribute event did not finish (`caught_report`
   in `run/lib.sh`), the client gates run on macOS, where the library is present, and CI's Linux and Windows jobs start
   no client. The recomputer has been changed since, and this class is no longer reported. Where inferring a join needs a
   type no class file gives, `java/lang/Object` now stands in for that join and the inference is finished. Object is
@@ -2499,7 +2499,7 @@ Located, not yet fixed (no impossibility proof):
   NeoForge runtime built on the Mac, and the one the installer built on Windows ran only under PCL2. Both `Caught`
   WARNs above were in the PCL2 run (the three-mod run, with no Better Nether, had the Narrator one alone), and the load
   report named fabric-loot-api-v3 as before. New in it and unexamined: about two and a half minutes into the world the
-  server thread logged two WARN lines, `[Forbric/Mixin] shared source root proof declined: source view is not ready`
+  server thread logged two WARN lines, `[Neobric/Mixin] shared source root proof declined: source view is not ready`
   and `shared source predicate leaf was not executed; native leaf retained` — a decline by design, not a `Caught`
   report; what set it off was not looked into, and whether an older kernel prints them is not known (the sources that
   print them are the same at `df1e5a13`, whose Windows run left its world within half a minute; no older kernel was
@@ -2564,4 +2564,4 @@ Located, not yet fixed (no impossibility proof):
 - [`forbric-loader/CREDITS.md`](forbric-loader/CREDITS.md), [`forbric-loader/MAPPINGS.md`](forbric-loader/MAPPINGS.md) — the clean-room boundary and mapping position
 - The class javadoc. Almost every class under `net.forbric.kernel` opens with the failure it exists for.
 
-Forbric is not affiliated with Mojang, FabricMC, MinecraftForge or NeoForged.
+Neobric is not affiliated with Mojang, FabricMC, MinecraftForge or NeoForged.

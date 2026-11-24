@@ -16,11 +16,13 @@
 
 package net.forbric.kernel.interop;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
 import org.junit.jupiter.api.Test;
@@ -48,6 +50,28 @@ class PayloadInteropAccessorCacheTest {
 
 	/** Inherits the accessor — the lookup has to walk up, which is what made a miss expensive. */
 	public static class InheritsPayload extends WithPayload {
+	}
+
+	/** The codec lookup reaches NeoForge's built-in map for every payload; that field must not be walked for per packet. */
+	public static class WithBuiltins {
+		@SuppressWarnings("unused") private static final java.util.Map<String, Object> BUILTIN_PAYLOADS = java.util.Map.of();
+	}
+
+	public static class InheritsBuiltins extends WithBuiltins {
+	}
+
+	public static class WithoutBuiltins {
+	}
+
+	@Test
+	void theBuiltinPayloadsFieldIsResolvedOncePerRegistryClass() {
+		Field first = PayloadInterop.builtinPayloadsField(WithBuiltins.class);
+		assertNotNull(first, "the field is there and must be found");
+		assertSame(first, PayloadInterop.builtinPayloadsField(WithBuiltins.class), "resolved again instead of remembered");
+		// The JDK hands back a fresh Field object per lookup; equals() is the same declaring class and name.
+		assertEquals(first, PayloadInterop.builtinPayloadsField(InheritsBuiltins.class), "an inherited field is the same lookup");
+		assertNull(PayloadInterop.builtinPayloadsField(WithoutBuiltins.class));
+		assertNull(PayloadInterop.builtinPayloadsField(WithoutBuiltins.class), "a miss is remembered too");
 	}
 
 	@Test

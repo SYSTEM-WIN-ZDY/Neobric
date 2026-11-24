@@ -1,6 +1,9 @@
 /* Copyright 2026 The Forbric Project. Licensed under the Apache License, Version 2.0. */
 package net.forbric.kernel.runtime;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+
 import net.forbric.kernel.boot.FabricRegistryWindow;
 import net.forbric.kernel.util.Caught;
 import net.minecraft.core.MappedRegistry;
@@ -25,13 +28,49 @@ public final class KernelFabricRegistryWindow {
 		if (!FabricRegistryWindow.isOpen()) return false;
 		try {
 			if (!(registry instanceof MappedRegistry<?> frozen) || !builtIn(registry)) return false;
-			frozen.unfreeze(false);
+			// A class initialiser woken by another mod can register from more than one thread. Both calls see the
+			// same frozen registry; without the lock they would both unfreeze it and log two reopens. Reading the
+			// very flag validateWrite tested makes the second call a no-op. The flag is MappedRegistry's private
+			// boolean 'frozen' — the same one KernelLifecycle opens registries through.
+			synchronized (REOPEN) {
+				Field flag = FROZEN_FLAG.get(registry.getClass());
+				if (flag == null || frozenFlag(flag, registry)) frozen.unfreeze(false);
+			}
 			FabricRegistryWindow.reopened(String.valueOf(key));
 			return true;
 		} catch (Throwable t) {
 			Caught.warn(t, "[Forbric/RegistrySync] could not reopen a frozen built-in registry for %s before Fabric's registry "
 					+ "freeze point — vanilla's \"Registry is already frozen\" follows", key);
 			return false;
+		}
+	}
+
+	private static final Object REOPEN = new Object();
+
+	/** 'frozen' is private on MappedRegistry; resolved once per registry class, walking subclasses as needed. */
+	private static final ClassValue<Field> FROZEN_FLAG = new ClassValue<>() {
+		@Override protected Field computeValue(Class<?> type) {
+			for (Class<?> c = type; c != null; c = c.getSuperclass()) {
+				try {
+					Field field = c.getDeclaredField("frozen");
+					if (field.getType() == boolean.class && !Modifier.isStatic(field.getModifiers())) {
+						field.setAccessible(true);
+						return field;
+					}
+				} catch (NoSuchFieldException absent) {
+					Caught.expected(absent);
+				}
+			}
+			return null;
+		}
+	};
+
+	private static boolean frozenFlag(Field field, Object registry) {
+		try {
+			return field.getBoolean(registry);
+		} catch (ReflectiveOperationException | RuntimeException unreadable) {
+			Caught.expected(unreadable);
+			return true; // unknown: unfreeze, which is harmless even for an already open registry
 		}
 	}
 

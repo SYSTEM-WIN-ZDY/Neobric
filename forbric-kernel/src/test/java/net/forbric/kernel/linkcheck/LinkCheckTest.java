@@ -30,6 +30,7 @@ import java.lang.invoke.LambdaMetafactory;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.InvocationTargetException;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -517,8 +518,10 @@ class LinkCheckTest {
 	 * The checker's own classes need ASM's core and the JDK and nothing else of the kernel: the installer carries them as a
 	 * standalone jar and runs them before it has any of Forbric's jars.
 	 */
-	@Test void theCheckerNeedsOnlyAsmAndTheJdk() throws IOException {
-		Path classes = Path.of(LinkCheck.class.getProtectionDomain().getCodeSource().getLocation().getPath())
+	@Test void theCheckerNeedsOnlyAsmAndTheJdk() throws IOException, URISyntaxException {
+		// Decode the code-source URL instead of taking its raw path: URL.getPath() leaves non-ASCII characters
+		// (and spaces) percent-encoded, which turns a checkout under such a directory into a missing path.
+		Path classes = Path.of(LinkCheck.class.getProtectionDomain().getCodeSource().getLocation().toURI())
 				.resolve("net/forbric/kernel/linkcheck");
 		List<String> foreign = new ArrayList<>();
 		int read = 0;

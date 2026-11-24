@@ -112,8 +112,14 @@ public final class ForbricClassLoader extends URLClassLoader {
 
 	@Override
 	public void close() throws IOException {
+		URLClassLoader superseded = rescue;
+		rescue = null;
 		try { super.close(); }
-		finally { net.forbric.api.ProtocolExtensions.release(this); net.forbric.api.VirtualProperties.release(this); net.forbric.kernel.mixin.MixinAbsorbedCallbackTransport.release(this); net.forbric.kernel.mixin.MixinOperationSeamTransport.release(this); net.forbric.kernel.mixin.NativeCallInlining.release(this); net.forbric.kernel.mixin.NativeLocalMaterialization.release(this); net.forbric.kernel.mixin.NativeDecisionIsland.release(this); net.forbric.kernel.mixin.CarrierMethodReferences.release(this); }
+		finally {
+			// The rescue jars are a separate URLClassLoader, so super.close() does not release their handles.
+			closeRescue(superseded);
+			net.forbric.api.ProtocolExtensions.release(this); net.forbric.api.VirtualProperties.release(this); net.forbric.kernel.mixin.MixinAbsorbedCallbackTransport.release(this); net.forbric.kernel.mixin.MixinOperationSeamTransport.release(this); net.forbric.kernel.mixin.NativeCallInlining.release(this); net.forbric.kernel.mixin.NativeLocalMaterialization.release(this); net.forbric.kernel.mixin.NativeDecisionIsland.release(this); net.forbric.kernel.mixin.CarrierMethodReferences.release(this);
+		}
 	}
 
 	/** Records the selected metadata, not package prefixes, as the source of transform provenance. */
@@ -295,7 +301,14 @@ public final class ForbricClassLoader extends URLClassLoader {
 	 * ecosystem instead, which is what the rescue log line tells the user to do.
 	 */
 	public void setRescueJars(List<URL> jars) {
+		URLClassLoader previous = rescue;
 		rescue = (jars == null || jars.isEmpty()) ? null : new URLClassLoader(jars.toArray(new URL[0]), null);
+		closeRescue(previous);
+	}
+
+	private static void closeRescue(URLClassLoader loader) {
+		if (loader == null) return;
+		try { loader.close(); } catch (IOException expected) { Caught.expected(expected); }
 	}
 
 	private volatile URLClassLoader rescue;

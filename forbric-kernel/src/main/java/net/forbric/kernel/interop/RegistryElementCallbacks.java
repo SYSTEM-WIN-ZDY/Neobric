@@ -89,21 +89,23 @@ public final class RegistryElementCallbacks {
     public static int completeLateRegistrations(){
         List<Object> registries;
         synchronized(RegistryElementCallbacks.class){registries=new ArrayList<>(ORDER);}
-        int count=0;RuntimeException runtime=null;Error error=null;
+        int count=0;Throwable first=null;
         for(Object registry:registries){
             try{count+=complete(registry);}
             catch(RuntimeException failure){
                 Caught.warn(failure,"[Forbric/Lifecycle] a registry element callback for %s failed; the first failure is rethrown after the others ran",registry);
-                if(runtime==null&&error==null)runtime=failure;
+                if(first==null)first=failure;
             }
             catch(Error failure){
                 Caught.warn(failure,"[Forbric/Lifecycle] a registry element callback for %s failed; the first failure is rethrown after the others ran",registry);
-                if(runtime==null&&error==null)error=failure;
+                if(first==null)first=failure;
             }
         }
         report(count);
-        if(error!=null)throw error;
-        if(runtime!=null)throw runtime;
+        // Rethrow the FIRST failure, whatever its type: preferring a later Error over an earlier RuntimeException
+        // contradicted both the tracking above and the contract in this method's javadoc.
+        if(first instanceof Error error)throw error;
+        if(first instanceof RuntimeException runtime)throw runtime;
         return count;
     }
     /** {@link #complete}, saying how many late registrations it completed when that is any. */

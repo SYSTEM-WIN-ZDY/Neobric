@@ -77,6 +77,13 @@ public final class NetworkChannelCensus {
 		add(DECLARED, ecosystem, channelIds);
 	}
 
+	/** A stable copy of a channel set; its writers hold the set's own monitor, so readers must too. */
+	private static List<String> snapshot(Set<String> ids) {
+		synchronized (ids) {
+			return List.copyOf(ids);
+		}
+	}
+
 	private static void add(Map<Ecosystem, Set<String>> into, Ecosystem ecosystem, Collection<?> ids) {
 		try {
 			if (!enabled() || ecosystem == null || ids == null) return;
@@ -119,13 +126,13 @@ public final class NetworkChannelCensus {
 	 */
 	public static List<String> registeredButNeverDeclared() {
 		Set<String> declaredAnywhere = new TreeSet<>();
-		DECLARED.values().forEach(declaredAnywhere::addAll);
+		DECLARED.values().forEach(ids -> declaredAnywhere.addAll(snapshot(ids)));
 		Set<String> undeclared = new TreeSet<>();
 		REGISTERED.forEach((ecosystem, ids) -> {
 			if (!watched(ecosystem)) return;
-			ids.forEach(id -> {
+			for (String id : snapshot(ids)) {
 				if (!declaredAnywhere.contains(id)) undeclared.add(id);
-			});
+			}
 		});
 		return List.copyOf(undeclared);
 	}
@@ -134,14 +141,14 @@ public final class NetworkChannelCensus {
 	public static List<String> unjudged() {
 		Set<String> out = new TreeSet<>();
 		REGISTERED.forEach((ecosystem, ids) -> {
-			if (!watched(ecosystem)) out.addAll(ids);
+			if (!watched(ecosystem)) out.addAll(snapshot(ids));
 		});
 		return List.copyOf(out);
 	}
 
 	private static boolean watched(Ecosystem ecosystem) {
 		Set<String> declared = DECLARED.get(ecosystem);
-		return declared != null && !declared.isEmpty();
+		return declared != null && !snapshot(declared).isEmpty();
 	}
 
 	/**
@@ -152,9 +159,9 @@ public final class NetworkChannelCensus {
 	 */
 	public static String summary() {
 		Map<String, Integer> registeredBy = new TreeMap<>();
-		REGISTERED.forEach((eco, ids) -> registeredBy.put(eco.name().toLowerCase(java.util.Locale.ROOT), ids.size()));
+		REGISTERED.forEach((eco, ids) -> registeredBy.put(eco.name().toLowerCase(java.util.Locale.ROOT), snapshot(ids).size()));
 		Map<String, Integer> declaredBy = new TreeMap<>();
-		DECLARED.forEach((eco, ids) -> declaredBy.put(eco.name().toLowerCase(java.util.Locale.ROOT), ids.size()));
+		DECLARED.forEach((eco, ids) -> declaredBy.put(eco.name().toLowerCase(java.util.Locale.ROOT), snapshot(ids).size()));
 		List<String> undeclared = registeredButNeverDeclared();
 		List<String> unjudged = unjudged();
 		return "[Forbric/Net] channel census: registered " + registeredBy + ", declared " + declaredBy

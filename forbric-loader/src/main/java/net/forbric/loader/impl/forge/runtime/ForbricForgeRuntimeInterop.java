@@ -28,6 +28,8 @@ import net.forbric.loader.impl.util.ForbricLog;
  * Small runtime helpers used by bytecode repaired in the merged Minecraft base.
  */
 public final class ForbricForgeRuntimeInterop {
+	/** computeIfAbsent does not store a null result; a failed lookup needs a real value or it is retried forever. */
+	private static final Object UNRESOLVED = new Object();
 	private static final Map<ClassLoader, Map<String, Object>> FORGE_FLUID_TYPES = new ConcurrentHashMap<>();
 
 	private ForbricForgeRuntimeInterop() {
@@ -68,7 +70,7 @@ public final class ForbricForgeRuntimeInterop {
 
 	private static Object forgeModRegistryObject(ClassLoader cl, String fieldName) {
 		Map<String, Object> byField = FORGE_FLUID_TYPES.computeIfAbsent(cl, ignored -> new ConcurrentHashMap<>());
-		return byField.computeIfAbsent(fieldName, field -> {
+		Object result = byField.computeIfAbsent(fieldName, field -> {
 			try {
 				Class<?> forgeMod = Class.forName("net.minecraftforge.common.ForgeMod", false, cl);
 				Field registryObjectField = forgeMod.getField(field);
@@ -79,9 +81,10 @@ public final class ForbricForgeRuntimeInterop {
 				Throwable cause = unwrap(t);
 				ForbricLog.warn("[Forbric/ForgeRuntime] could not resolve ForgeMod.%s; fluid behavior may be degraded",
 						field, cause);
-				return null;
+				return UNRESOLVED;
 			}
 		});
+		return result == UNRESOLVED ? null : result;
 	}
 
 	private static Throwable unwrap(Throwable t) {
