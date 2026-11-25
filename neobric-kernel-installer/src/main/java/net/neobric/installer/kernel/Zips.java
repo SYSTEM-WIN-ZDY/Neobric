@@ -24,6 +24,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
@@ -53,6 +54,13 @@ final class Zips {
 			}
 		}
 		return out;
+	}
+
+	/** Non-directory entry names, without reading a single entry's bytes. */
+	static List<String> entryNames(Path zip) throws IOException {
+		try (ZipFile zf = new ZipFile(zip.toFile())) {
+			return zf.stream().filter(e -> !e.isDirectory()).map(ZipEntry::getName).toList();
+		}
 	}
 
 	/** Read a single entry; returns null if absent. */

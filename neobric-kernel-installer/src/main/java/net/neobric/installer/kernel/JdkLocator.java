@@ -100,10 +100,11 @@ final class JdkLocator {
 		// 1) This JVM. Free — no process to start — and on a machine where the launcher started us, it IS the
 		//    launcher's runtime, which keeps every tool on one Java.
 		int own = Runtime.version().feature();
-		if (own >= MINIMUM_FEATURE) {
-			return found(new Jvm(Path.of(ToolProcess.javaBin()), own, "the JVM running this installer"), log);
+		Path ownBin = ToolProcess.javaBin() == null ? null : Path.of(ToolProcess.javaBin());
+		if (own >= MINIMUM_FEATURE && ownBin != null && Files.isRegularFile(ownBin)) {
+			return found(new Jvm(ownBin, own, "the JVM running this installer"), log);
 		}
-		rejected.add("this installer's own JVM (Java " + own + ")");
+		rejected.add("this installer's own JVM (Java " + own + " at " + ownBin + ")");
 
 		// 2) The launcher's runtimes. A Minecraft player has these even when they have no other Java, and 26.2
 		//    declares javaVersion 25, so the launcher has already fetched one new enough.
@@ -155,13 +156,15 @@ final class JdkLocator {
 			try (BufferedReader r = new BufferedReader(
 					new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
 				String line;
+				// Keep reading to EOF. Breaking out on the version line leaves the rest of -XshowSettings'
+				// output in the pipe; once that buffer fills the JVM blocks writing and never exits, and the
+				// 20-second watchdog then reports a perfectly good JDK as unusable.
 				while ((line = r.readLine()) != null) {
 					int eq = line.indexOf('=');
 					if (eq < 0) continue;
 					String key = line.substring(0, eq).trim();
-					if (key.equals("java.specification.version")) {
+					if (key.equals("java.specification.version") && version == null) {
 						version = line.substring(eq + 1).trim();
-						break;
 					}
 				}
 			}
@@ -171,6 +174,10 @@ final class JdkLocator {
 			return version == null ? -1 : featureOf(version);
 		} catch (IOException | InterruptedException notUsable) {
 			if (notUsable instanceof InterruptedException) Thread.currentThread().interrupt();
+			return -1;
+		} catch (RuntimeException notAllowed) {
+			// A restricted JVM (custom SecurityManager, sandboxed launcher) can refuse to spawn a process.
+			// That makes this candidate unusable, not the whole installation fatal.
 			return -1;
 		} finally {
 			if (p != null && p.isAlive()) p.destroyForcibly();
