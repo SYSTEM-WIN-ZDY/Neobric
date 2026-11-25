@@ -151,6 +151,9 @@ tasks.register('bundleNeobric') {
 	inputs.files(file("${kernelDir}/build/libs/${kernelJar()}"))
 			.withPropertyName('neobricJars')
 			.withPathSensitivity(PathSensitivity.NONE)
+	// The dependency list comes from the kernel's own classpath; changing its pins must re-stage the jars.
+	inputs.file("${kernelDir}/gradle.properties").withPropertyName('kernelPins')
+	inputs.file("${kernelDir}/build.gradle").withPropertyName('kernelBuild')
 	outputs.dir(genResources)
 	doLast {
 		// Clear the WHOLE output directory, not just neobric/libs. It once also held the merge-tools jar; when
@@ -193,15 +196,23 @@ tasks.register('bundleNeobric') {
 			throw new GradleException("could not ask the kernel for its classpath:\n" + cpOut)
 		}
 		def cacheRoot = 'modules-2/files-2.1/'
+		def bundled = 0
 		cpOut.readLines().findAll { it.contains(File.pathSeparator) }.last()
-				.split(File.pathSeparator).each { String entry ->
-			def jar = new File(entry)
+				.split(File.pathSeparator).each { String raw ->
+			// The kernel prints java.io.File paths: backslashes on Windows. Without this the dependency
+			// scan silently matches nothing and ships an installer with no ASM/Mixin/NightConfig at all.
+			def entry = raw.replace('\\', '/')
+			def jar = new File(raw)
 			if (!jar.isFile() || !entry.contains(cacheRoot)) return   // Neobric's own jars are added above
 			// <cache>/files-2.1/<group>/<name>/<version>/<sha>/<file>.jar
 			def rest = entry.substring(entry.indexOf(cacheRoot) + cacheRoot.length()).split('/')
 			if (rest.length < 5) return
 			add("${rest[0]}:${rest[1]}:${rest[2]}".toString(), jar)
+			bundled++
 		}
+		// A zero-dependency payload would look like a successful build and fail only at the player's launch.
+		if (bundled < 5) throw new GradleException("only ${bundled} kernel dependencies staged from the boot"
+				+ " classpath — expected the kernel's full dependency set; check printBootClasspath output:\n" + cpOut)
 		new File(outDir, 'neobric-kernel-libraries.json').text =
 				groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson([version: project.version, libraries: entries]))
 		println "bundleNeobric → ${entries.size()} jar(s), ${entries.sum { it.size } / 1024 / 1024} MB"

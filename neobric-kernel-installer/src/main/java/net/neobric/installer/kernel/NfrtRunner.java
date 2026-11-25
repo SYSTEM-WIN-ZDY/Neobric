@@ -138,7 +138,9 @@ final class NfrtRunner {
 		// The *WithNeoForge results fold NeoForge's own classes into the jar. Those classes also live in
 		// neoforge-runtime.jar, so taking the wrong result defines each of them twice under the kernel's
 		// classloader — a failure that shows up far from here, if it shows up at all.
-		long neoforgeEntries = Zips.readAll(outJar).keySet().stream()
+		// Only the entry NAMES are needed here. readAll() would inflate every class in a 35 MB jar into a
+		// byte[] map, just to count names that start with a prefix.
+		long neoforgeEntries = Zips.entryNames(outJar).stream()
 				.filter(n -> n.startsWith("net/neoforged/"))
 				.count();
 		if (neoforgeEntries > 0) {
@@ -199,7 +201,8 @@ final class NfrtRunner {
 		String rel = Util.coordinateToPath(coordinate);
 		Path dest = toolsDir.resolve(rel.substring(rel.lastIndexOf('/') + 1));
 		Files.createDirectories(toolsDir);
-		http.ensure(NEOFORGED_MVN + "/" + rel, dest);
+		// Same fallback as the other NeoForge downloads: a CDN hiccup must not be a single point of failure.
+		http.ensureWithFallback(NEOFORGED_MVN + "/" + rel, "https://repo1.maven.org/maven2/" + rel, dest);
 		return dest;
 	}
 

@@ -648,6 +648,10 @@ tasks.register('linkCheckJar', Jar) {
 	}
 	// A source change that compiles to the same classes (a comment) still changes the digest the manifest carries.
 	inputs.files(fileTree(linkCheckSourceDir) { include '*.java' }).withPropertyName('linkCheckSources')
+	// The ASM version is part of both the jar's contents and the manifest digest; changing it in gradle.properties
+	// must rebuild this jar instead of leaving a stale one that the installer then refuses with a cryptic error.
+	inputs.file('gradle.properties').withPropertyName('asmVersion')
+	inputs.file('build.gradle').withPropertyName('linkCheckBuild')
 	manifest { attributes 'Main-Class': 'net.neobric.kernel.linkcheck.LinkCheck' }
 	doFirst { manifest.attributes('Neobric-LinkCheck-Sources': linkCheckSourceDigest()) }
 	// Reproducible: the installer's own build compares nothing, but two builds of one tree should ship one jar.
