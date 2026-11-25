@@ -45,7 +45,7 @@ public final class ServerJarTest {
 		List<String> log = new ArrayList<>();
 		NfrtRunner runner = new NfrtRunner(new Http(log::add), tools, nfrtHome, work.resolve("work"), log::add);
 		JdkLocator.Jvm jvm = new JdkLocator.Jvm(Path.of(ToolProcess.javaBin()), Runtime.version().feature(), "test");
-		ArtifactResult result = runner.run(jvm, mc, out, "net.neobric:patched-mc-neoforge:test", "26.2", server);
+		ArtifactResult result = runner.run(jvm, mc, out, "net.neobric:patched-mc-neoforge:test", "26.2", server, null);
 		require(result.file.equals(out), "the cached base was not the result: " + result.file);
 		require(!Files.exists(server) && !Files.exists(nfrtHome) && !Files.exists(tools),
 				"a cached base touched the server jar, NFRT's cache or its tool: " + log);
@@ -53,7 +53,7 @@ public final class ServerJarTest {
 
 		Files.delete(out.resolveSibling(out.getFileName() + ".pins"));
 		try {
-			runner.run(jvm, mc, out, "net.neobric:patched-mc-neoforge:test", "26.2", server);
+			runner.run(jvm, mc, out, "net.neobric:patched-mc-neoforge:test", "26.2", server, null);
 			throw new AssertionError("a stale base was rebuilt without the version JSON naming its server jar");
 		} catch (IOException expected) {
 			require(expected.getMessage().contains("version json not found"), "not refused for the server jar: " + expected);

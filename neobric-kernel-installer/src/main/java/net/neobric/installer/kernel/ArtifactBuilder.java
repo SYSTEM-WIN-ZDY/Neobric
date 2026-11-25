@@ -106,7 +106,7 @@ final class ArtifactBuilder {
 		// The server jar is fetched by NfrtRunner itself, and only when NFRT is about to run (see NfrtRunner.run).
 		ArtifactResult base = new NfrtRunner(http, tools, build.resolve("nfrt"), build.resolve("nfrt-work"), log)
 				.run(jvm, mcDir, out.resolve("patched-mc-neoforge-" + mcVersion + ".jar"),
-						nfa.patchedMcCoordinate(), mcVersion, dl.resolve(SERVER_JAR));
+						nfa.patchedMcCoordinate(), mcVersion, dl.resolve(SERVER_JAR), neoUserdev);
 
 		log.accept("");
 		log.accept("== checking ==");
