@@ -89,7 +89,7 @@ final class NfrtRunner {
 	 *              about to run, so a reinstall served from the cache touches neither the jar nor the network
 	 */
 	ArtifactResult run(JdkLocator.Jvm jvm, Path mcDir, Path outJar, String coordinate, String mcVersion,
-			Path serverJar) throws IOException {
+			Path serverJar, Path userdevJar) throws IOException {
 		if (BuildStamp.isFresh(outJar)) {
 			log.accept("[neoform] up-to-date: " + outJar.getFileName());
 			return new ArtifactResult(coordinate, outJar, Util.sha1(outJar), Files.size(outJar));
@@ -100,7 +100,7 @@ final class NfrtRunner {
 		// After the freshness check, never before it: hashing (or, when it is missing, downloading) the 58 MB server
 		// jar on every reinstall would make a cached install depend on the network again.
 		new MojangDownloader(log).downloadServer(mcDir, mcVersion, serverJar);
-		seedArtifacts(mcDir, mcVersion, serverJar);
+		seedArtifacts(mcDir, mcVersion, serverJar, userdevJar);
 
 		Path tool = fetchTool();
 
@@ -111,6 +111,11 @@ final class NfrtRunner {
 				"--work-dir", workDir.toString(),
 				"--launcher-dir", mcDir.toString(),
 				"run",
+				// NFRT has its own downloader with no read timeout; left on the defaults it hangs forever on
+				// maven.neoforged.net from networks where that host is unreachable. Route every lookup through
+				// the same CDN the installer uses, keeping Central and Mojang's library repo as fallbacks.
+				// Placed after the subcommand so the multi-value option stops at the next real option.
+				"--repository", NEOFORGED_MVN, "https://repo1.maven.org/maven2", "https://libraries.minecraft.net",
 				// The bare net.neoforged:neoforge:<v> coordinate does not exist on the Maven; without the
 				// classifier NFRT's ArtifactManager reports "Could not find ... in any repository".
 				"--neoforge", Pins.neoforgeUserdevCoordinate(),
@@ -162,12 +167,15 @@ final class NfrtRunner {
 	 * <p>Best-effort and never fatal: a jar that cannot be linked or copied leaves NFRT to fetch it as before,
 	 * which is exactly the behaviour this replaces.
 	 */
-	private void seedArtifacts(Path mcDir, String mcVersion, Path serverJar) {
+	private void seedArtifacts(Path mcDir, String mcVersion, Path serverJar, Path userdevJar) {
 		if (mcVersion == null || mcVersion.isBlank()) return;
 		Path artifacts = nfrtHome.resolve("artifacts");
 		Path client = mcDir.resolve("versions").resolve(mcVersion).resolve(mcVersion + ".jar");
 		seedOne(artifacts, client, "minecraft_" + mcVersion + "_client.jar");
 		seedOne(artifacts, serverJar, "minecraft_" + mcVersion + "_server.jar");
+		// NFRT would otherwise fetch this from Maven inside the subprocess, where there is no read timeout:
+		// a stalled connection hangs the install forever, even though the installer already has the exact jar.
+		seedOne(artifacts, userdevJar, Util.coordinateToPath(Pins.neoforgeUserdevCoordinate()));
 	}
 
 	private void seedOne(Path artifacts, Path source, String name) {
@@ -176,7 +184,7 @@ final class NfrtRunner {
 			if (!Files.isRegularFile(source) || Files.size(source) == 0) return;
 			Path target = artifacts.resolve(name);
 			if (Files.isRegularFile(target) && Files.size(target) > 0) return;
-			Files.createDirectories(artifacts);
+			Files.createDirectories(target.getParent());
 			Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
 			log.accept("[neoform] seeded " + name + " from " + source.getFileName()
 					+ " — NFRT would otherwise download it again");
