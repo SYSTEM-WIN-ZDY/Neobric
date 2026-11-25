@@ -227,6 +227,7 @@ tasks.register('bundleForgeManifest') {
 	dependsOn 'bundleNeobric'
 	def manifestFile = new File(genResources.get().asFile, 'neobric-kernel-libraries.json')
 	inputs.file(file('../version.json'))
+	inputs.file(file('../game-artifacts.json')).withPropertyName('gameArtifactDigests')
 	inputs.file(manifestFile).withPropertyName('bundledLibraries')
 	inputs.file(file('src/main/java/net/neobric/installer/kernel/Installer.java'))
 	inputs.file(file('src/main/java/net/neobric/installer/kernel/Pins.java'))
@@ -272,9 +273,10 @@ tasks.register('bundleForgeManifest') {
 			dest.bytes = src.bytes
 		}
 
-		// The jars the kernel opens the game with. Built per player from upstream distributions and published as
-		// release assets; never bundled. No sha1/size here — devL validates a downloaded jar as an archive, and
-		// a release may replace an asset without forcing this installer to be rebuilt.
+		// The jars the kernel opens the game with. Built from upstream distributions and published as release
+		// assets; never bundled. Their digests are pinned in ../game-artifacts.json so a wrong or truncated
+		// download is caught before the version JSON is written.
+		def digests = new groovy.json.JsonSlurper().parse(file('../game-artifacts.json')).artifacts
 		def gameArtifacts = [
 			[coordinate: "net.neobric:patched-mc-neoforge:${mc}-${neo}", asset: "patched-mc-neoforge-${mc}.jar", flag: '--gameJar'],
 			[coordinate: "net.neobric:neoforge-runtime:${neo}", asset: 'neoforge-runtime.jar', flag: '--runtimeJar'],
@@ -283,7 +285,10 @@ tasks.register('bundleForgeManifest') {
 		def game = []
 		gameArtifacts.each { a ->
 			def path = coordinatePath(a.coordinate as String)
-			libraries << artifactEntry(a.coordinate as String, path, releaseBase + a.asset, null, 0L)
+			def digest = digests[a.asset]
+			if (digest == null) throw new GradleException("no sha1/size pinned for ${a.asset} in game-artifacts.json")
+			libraries << artifactEntry(a.coordinate as String, path, releaseBase + a.asset,
+					digest.sha1 as String, (digest.size ?: 0) as long)
 			game << a.flag
 			game << "\${library_directory}/${path}"
 		}
