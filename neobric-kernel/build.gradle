@@ -31,7 +31,7 @@ java {
 def devStage = file('.dev/staged/run')
 def stagedRoot         = file(project.findProperty('neobric.stagedRoot')
 		?: (System.getenv('NEOBRIC_OLD') ? System.getenv('NEOBRIC_OLD') + '/run' : devStage))
-def stagedBase         = new File(stagedRoot, 'neoforge-patched/patched-mc-neoforge-26.2.jar')
+def stagedBase         = new File(stagedRoot, 'neoforge-patched/patched-mc-neoforge-26.3.jar')
 def stagedNeoRuntime   = new File(stagedRoot, 'neoforge-runtime/neoforge-runtime.jar')
 // A staged root is complete with the base and the NeoForge carrier, the two jars the game side links against and the
 // kernel launches (--gameJar, --runtimeJar). There is no third: Neobric no longer has a MinecraftForge carrier.
@@ -46,9 +46,9 @@ def stagedGameComplete = stagedBase.isFile() && stagedNeoRuntime.isFile()
 // is missing its transfer component" -- a dedicated server exited 78 on a pack that launched before the bridge
 // existed. A machine that builds the game side must supply the API (-Pneobric.fabricApi=<fabric-api jar>) or the
 // build fails naming the file; a machine with no staged game jars builds neither half, exactly as before.
-def devFabricApi = file('.dev/api/fabric-api-0.155.2+26.2.jar')
+def devFabricApi = file('.dev/api/fabric-api-0.167.0+26.3.jar')
 def stagedFabricApi = file(project.findProperty('neobric.fabricApi') ?: (devFabricApi.isFile() ? devFabricApi
-		: file('run/client-merged-pack/mods/fabric-api-0.155.2+26.2.jar')))
+		: file('run/client-merged-pack/mods/fabric-api-0.167.0+26.3.jar')))
 // fabric-content-registries-v0 rides along for one public interface: FuelValueEvents.Context, which the game side's
 // KernelFuelValueContext implements so the fuel events get a real class instead of a proxy. Same rule: compiled
 // against, never bundled; at run time the installed fabric-api supplies it, and without fabric-api it is never loaded.
@@ -109,13 +109,13 @@ def defaultMinecraft = osName.contains('windows')
 def devMinecraft = file('.dev/minecraft')
 // .dev/minecraft is preferred only while it has its version JSON, because the transfer suite's library list below is
 // read from that JSON. A tree without it is a tree with no libraries as far as that list goes. One here had all 73
-// jars it needs and no 26.2.json (removed after prepare had finished; what removed it is unknown), and preferring
+// jars it needs and no 26.3.json (removed after prepare had finished; what removed it is unknown), and preferring
 // it because the directory existed sent the transfer suite into ClassNotFoundException for netty and Commons Lang
 // with nothing saying why. The JSON is NOT proof that prepare finished -- it is the first file prepare writes -- so
 // the transferTest guard below also names any library the JSON lists that is not on disk.
-def devMinecraftPrepared = new File(devMinecraft, 'versions/26.2/26.2.json').isFile()
+def devMinecraftPrepared = new File(devMinecraft, 'versions/26.3/26.3.json').isFile()
 if (devMinecraft.isDirectory() && !devMinecraftPrepared && !project.hasProperty('neobric.mcLibraries') && !System.getenv('MC_DIR'))
-	logger.lifecycle("[neobric] ${devMinecraft} has no versions/26.2/26.2.json, so Minecraft's libraries come from " +
+	logger.lifecycle("[neobric] ${devMinecraft} has no versions/26.3/26.3.json, so Minecraft's libraries come from " +
 			"${defaultMinecraft}; run `python tools/dev.py prepare` to restore it")
 def mcLibraries = file(project.findProperty('neobric.mcLibraries')
 		?: (System.getenv('MC_DIR') ? System.getenv('MC_DIR') + '/libraries'
@@ -146,14 +146,14 @@ def stagedMcLibraries = lastByNameUnder('com/mojang/brigadier/**/*.jar') +
 
 // The transfer engines load game classes that link Minecraft's own libraries, and every Team Reborn Energy store
 // initialises Reborn's EnergyStorage interface, whose static fields build an Identifier and a DataComponentType
-// (netty, joml, ...). Resolve Minecraft 26.2's OWN library set from its version JSON (the one launch-kernel-server.sh
+// (netty, joml, ...). Resolve Minecraft 26.3's OWN library set from its version JSON (the one launch-kernel-server.sh
 // puts on the game's classpath), rather than a stub or whichever cached jar happens to sort last. This is test
 // runtime linkage only and is never bundled.
 def stagedTransferTestLibraries = []
 // Libraries the JSON lists for every platform (no OS rules) that are not on disk. Those with rules are natives for one
 // OS, so the other platforms' copies being absent is normal.
 def missingTransferTestLibraries = []
-def stagedMcVersionJson = new File(mcLibraries.parentFile, 'versions/26.2/26.2.json')
+def stagedMcVersionJson = new File(mcLibraries.parentFile, 'versions/26.3/26.3.json')
 if (stagedMcVersionJson.isFile()) {
 	def versionMetadata = new groovy.json.JsonSlurper().parse(stagedMcVersionJson)
 	versionMetadata.libraries.each { library ->
@@ -177,7 +177,16 @@ sourceSets {
 	// If the staged jars are absent, this set has nothing to link against; the guard task below fails loudly with
 	// the build script to run, and `compileRuntimeJava` / `test` skip it so M0 (boot-side only) still builds.
 	runtime {
-		java { srcDir 'src/runtime/java' }
+		java {
+			srcDir 'src/runtime/java'
+			// Minecraft 26.3 / Fabric API 0.167 removed the APIs these three adapters bridged:
+			// FuelValues + FuelValueEvents, and NeoForge's Compostable data map. Their boot-side
+			// injectors only patch the native methods that no longer exist, so nothing references
+			// the runtime half on this game version.
+			exclude 'net/neobric/kernel/runtime/KernelFabricFuel.java',
+					'net/neobric/kernel/runtime/KernelFuelValueContext.java',
+					'net/neobric/kernel/runtime/KernelCompostables.java'
+		}
 		compileClasspath += sourceSets.main.output + files(stagedGameJars) + files(stagedMcLibraries) + transferModuleFiles + files(stagedRebornEnergy)
 		runtimeClasspath += sourceSets.main.output + files(stagedGameJars) + files(stagedMcLibraries) + transferModuleFiles + files(stagedRebornEnergy)
 	}
@@ -304,7 +313,7 @@ tasks.named('compileRuntimeJava') {
 				+ "Run prepareDev before building the game side.")
 		if (!stagedFabricApi.isFile()) throw new GradleException("The kernel game side includes its transfer " +
 				"component and compiles it against Fabric API's transfer modules, but ${stagedFabricApi} does not " +
-				"exist. Pass -Pneobric.fabricApi=<a fabric-api jar for 26.2> (the compatibility pack's is the default).")
+				"exist. Pass -Pneobric.fabricApi=<a fabric-api jar for 26.3> (the compatibility pack's is the default).")
 	}
 }
 // No outputs, so never up to date: it runs whenever the game side is built.
@@ -490,13 +499,13 @@ tasks.register('transferTest', Test) {
 	// after a scenario that needs none of it, so that one only warns.
 	doFirst {
 		def problem = !stagedMcVersionJson.isFile()
-				? "${stagedMcVersionJson} is absent, so Minecraft 26.2's library list is unknown"
+				? "${stagedMcVersionJson} is absent, so Minecraft 26.3's library list is unknown"
 				: !missingTransferTestLibraries.isEmpty()
 						? "${missingTransferTestLibraries.size()} of the libraries ${stagedMcVersionJson} lists are not under " +
 								"${mcLibraries}: ${missingTransferTestLibraries.take(5).join(', ')}"
 						: null
 		if (problem == null) return
-		def advice = "Point -Pneobric.mcLibraries or MC_DIR at a Minecraft install that has run 26.2, or run " +
+		def advice = "Point -Pneobric.mcLibraries or MC_DIR at a Minecraft install that has run 26.3, or run " +
 				"`python tools/dev.py prepare`"
 		if (filter.commandLineIncludePatterns.isEmpty()) throw new GradleException("The transfer suite needs Minecraft's " +
 				"own libraries: ${problem}. ${advice}")

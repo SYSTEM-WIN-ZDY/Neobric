@@ -98,7 +98,8 @@ public final class KernelModConfigScreens {
 		if (probe) return PRESENT;
 		Minecraft minecraft = Minecraft.getInstance();
 		// false: not reached from a world's pause menu -- what Mod Menu passes for the same row.
-		return new net.minecraft.client.gui.screens.options.OptionsScreen(parent, minecraft.options, false);
+		// 26.3 dropped the third (from-pause-menu) constructor argument.
+		return new net.minecraft.client.gui.screens.options.OptionsScreen(parent, minecraft.options);
 	}
 
 	/**

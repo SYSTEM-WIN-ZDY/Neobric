@@ -34,7 +34,7 @@ ORIGINAL = Path(os.environ.get("NATIVE_CONTROL_CACHE", Path(os.environ["NEOBRIC_
 
 
 # What the Neobric arm launches from a stage (launch-kernel-server.sh's BASE and NEO_RT defaults, below <stage>/run).
-STAGED_BASE = "neoforge-patched/patched-mc-neoforge-26.2.jar"
+STAGED_BASE = "neoforge-patched/patched-mc-neoforge-26.3.jar"
 STAGED_CARRIER = "neoforge-runtime/neoforge-runtime.jar"
 
 
@@ -93,14 +93,14 @@ def control_port():
 
 
 MC = Path(os.environ.get("MC_DIR", Path.home() / "Library/Application Support/minecraft"))
-VERSIONS = {"fabric": "0.19.5", "forge": "65.0.1", "neo": "26.2.0.93"}
+VERSIONS = {"fabric": "0.20.1", "forge": "66.1.9", "neo": "26.3.0.118"}
 # The families with a behaviour control (build, run): Fabric and NeoForge. "forge" is an install only (the swap oracle).
 CONTROL_FAMILIES = ("fabric", "neo")
 INSTALLERS = {
-    "forge": "https://maven.minecraftforge.net/net/minecraftforge/forge/26.2-65.0.1/forge-26.2-65.0.1-installer.jar",
-    "neo": "https://maven.neoforged.net/releases/net/neoforged/neoforge/26.2.0.93/neoforge-26.2.0.93-installer.jar",
+    "forge": "https://maven.minecraftforge.net/net/minecraftforge/forge/26.3-66.1.9/forge-26.3-66.1.9-installer.jar",
+    "neo": "https://maven.neoforged.net/releases/net/neoforged/neoforge/26.3.0.118/neoforge-26.3.0.118-installer.jar",
 }
-FABRIC_LAUNCHER = "fabric-server-mc26.2-loader0.19.5-launcher1.1.2.jar"
+FABRIC_LAUNCHER = "fabric-server-mc26.3-loader0.20.1-launcher1.1.2.jar"
 SEED = 8035262
 
 
@@ -139,7 +139,7 @@ def copy_file(source, destination):
 
 
 def fapi_source():
-    return ORIGINAL / "neobric-kernel/run/client-merged-pack/mods/fabric-api-0.155.2+26.2.jar"
+    return ORIGINAL / "neobric-kernel/run/client-merged-pack/mods/fabric-api-0.167.0+26.3.jar"
 
 
 def install(family):
@@ -150,7 +150,7 @@ def install(family):
         # The official launcher jar has one copy on disk, in the reference checkout's forbric-loader download cache (a
         # download, not a stage). Stage 5 moves the fixtures the kernel still reads out of forbric-loader/ before it
         # deletes it; until then a checkout without it is named here rather than failing inside zipfile.
-        launcher = ORIGINAL / "forbric-loader/run/downloads/fabric-server-26.2" / FABRIC_LAUNCHER
+        launcher = ORIGINAL / "forbric-loader/run/downloads/fabric-server-26.3" / FABRIC_LAUNCHER
         missing = [str(path) for path in (launcher, cache / "libraries", cache / ".fabric/server") if not path.exists()]
         if missing:
             raise RuntimeError("prepare --family fabric copies the official Fabric server launcher and its native cache "
@@ -158,12 +158,12 @@ def install(family):
                                "NEOBRIC_OLD, else this checkout), and these are not there: " + ", ".join(missing))
         with zipfile.ZipFile(launcher) as jar:
             properties = jar.read("install.properties").decode()
-            assert "fabric-loader-version=0.19.5" in properties and "game-version=26.2" in properties
+            assert "fabric-loader-version=0.20.1" in properties and "game-version=26.3" in properties
         copy_file(launcher, image / FABRIC_LAUNCHER)
         # Only immutable native distribution caches, never mods/processedMods/config/world from that instance.
         for rel in ("libraries", ".fabric/server"):
             shutil.copytree(cache / rel, image / rel, dirs_exist_ok=True)
-        write_json(image / "installation.json", {"family": family, "loader": VERSIONS[family], "minecraft": "26.2",
+        write_json(image / "installation.json", {"family": family, "loader": VERSIONS[family], "minecraft": "26.3",
                    "launcher": record(image / FABRIC_LAUNCHER), "cacheSource": str(cache), "kind": "official Fabric server launcher cache"})
         return
     downloads = BASE / "downloads"
@@ -192,17 +192,17 @@ def install(family):
                 if source.is_file() and sha(source, "sha1") == expected_hash:
                     copy_file(source, image / "libraries" / relative)
     # Vanilla bundle copied from the native Fabric cache; native installers verify it and produce their own patches.
-    vanilla = ORIGINAL / "neobric-kernel/run/.gate-downloads/fab-server/.fabric/server/26.2-server.jar"
-    metadata = json.loads((MC / "versions/26.2/26.2.json").read_text())
+    vanilla = ORIGINAL / "neobric-kernel/run/.gate-downloads/fab-server/.fabric/server/26.3-server.jar"
+    metadata = json.loads((MC / "versions/26.3/26.3.json").read_text())
     assert sha(vanilla, "sha1") == metadata["downloads"]["server"]["sha1"]
     suffix = "-bundled" if family == "forge" else ""
-    copy_file(vanilla, image / f"libraries/net/minecraft/server/26.2/server-26.2{suffix}.jar")
+    copy_file(vanilla, image / f"libraries/net/minecraft/server/26.2/server-26.3{suffix}.jar")
     # The installer's existing-output verification is deliberately retained on repeated prepare calls.
     command = ["java", "-jar", str(installer), "--installServer", "."]
     run_logged(command, image, image / "installer-console.log")
     if "server installed successfully" not in (image / "installer-console.log").read_text():
         raise RuntimeError(f"no successful native installer result: {family}")
-    write_json(image / "installation.json", {"family": family, "minecraft": "26.2", "loader": VERSIONS[family],
+    write_json(image / "installation.json", {"family": family, "minecraft": "26.3", "loader": VERSIONS[family],
                "url": url, "upstreamSha1": expected, "installer": record(installer), "command": command,
                "log": record(image / "installer-console.log"), "kind": "official native --installServer"})
 
@@ -258,7 +258,7 @@ def compile_canaries(families=CONTROL_FAMILIES):
         modules = BASE / "compile/fabric-modules"
         modules.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(fapi) as archive:
-            assert json.loads(archive.read("fabric.mod.json"))["version"] == "0.155.2+26.2"
+            assert json.loads(archive.read("fabric.mod.json"))["version"] == "0.167.0+26.3"
             for name in archive.namelist():
                 if name.startswith("META-INF/jars/") and name.endswith(".jar"):
                     (modules / Path(name).name).write_bytes(archive.read(name))
@@ -266,12 +266,12 @@ def compile_canaries(families=CONTROL_FAMILIES):
     for family in families:
         image = BASE / "native" / family
         if family == "fabric":
-            game = BASE / "compile/vanilla-server-26.2.jar"
-            with zipfile.ZipFile(image / ".fabric/server/26.2-server.jar") as bundle:
-                game.write_bytes(bundle.read("META-INF/versions/26.2/server-26.2.jar"))
+            game = BASE / "compile/vanilla-server-26.3.jar"
+            with zipfile.ZipFile(image / ".fabric/server/26.3-server.jar") as bundle:
+                game.write_bytes(bundle.read("META-INF/versions/26.2/server-26.3.jar"))
             classpath = [game, *jars(image), *sorted((BASE / "compile/fabric-modules").glob("*.jar"))]
         else:
-            game = image / "libraries/net/neoforged/minecraft-server-patched/26.2.0.93/minecraft-server-patched-26.2.0.93.jar"
+            game = image / "libraries/net/neoforged/minecraft-server-patched/26.3.0.118/minecraft-server-patched-26.3.0.118.jar"
             classpath = [game, *jars(image)]
         destination = BASE / "compile" / family
         if destination.exists():
@@ -302,7 +302,7 @@ def compile_canaries(families=CONTROL_FAMILIES):
 def native_command(family, image, java_args):
     if family == "fabric":
         return ["java", *java_args, "-jar", FABRIC_LAUNCHER, "--nogui"]
-    group, version = ("net/minecraftforge/forge", "26.2-65.0.1") if family == "forge" else ("net/neoforged/neoforge", "26.2.0.93")
+    group, version = ("net/minecraftforge/forge", "26.3-66.1.9") if family == "forge" else ("net/neoforged/neoforge", "26.3.0.118")
     return ["java", *java_args, f"@libraries/{group}/{version}/unix_args.txt", "nogui"]
 
 
@@ -327,7 +327,7 @@ def run_control(family, engine, timeout):
     build_inputs = json.loads((artifacts / "build-inputs.json").read_text())
     canary = artifacts / f"nativecontrol{family}-1.0.0.jar"
     entry = build_inputs["families"][family]
-    mod_files = [canary] + ([artifacts / "fabric-api-0.155.2+26.2.jar"] if family == "fabric" else [])
+    mod_files = [canary] + ([artifacts / "fabric-api-0.167.0+26.3.jar"] if family == "fabric" else [])
     expected = [entry["mod"]] + ([entry.get("fabricApi", {})] if family == "fabric" else [])
     if any(not path.is_file() or sha(path) != item.get("sha256") for path, item in zip(mod_files, expected)):
         raise RuntimeError("compiled fixture drift: rebuild and rerun both arms")
@@ -365,7 +365,7 @@ def run_control(family, engine, timeout):
         old = stage / "run"
         # What launch-kernel-server.sh runs: NeoForge's patched game (BASE) and its one carrier (NEO_RT), the same
         # defaults. MERGED/FORGE_RT are retired with MinecraftForge; the launcher refuses a caller that still sets them.
-        carrier_paths = [Path(env.get("BASE", old / "neoforge-patched/patched-mc-neoforge-26.2.jar")),
+        carrier_paths = [Path(env.get("BASE", old / "neoforge-patched/patched-mc-neoforge-26.3.jar")),
                          Path(env.get("NEO_RT", old / "neoforge-runtime/neoforge-runtime.jar")),
                          KERNEL / "build/libs/neobric-kernel-0.1.0-SNAPSHOT.jar"]
         carrier_inputs = [record(p) for p in carrier_paths]
@@ -432,7 +432,7 @@ def run_control(family, engine, timeout):
         "passMarker": f"[NativeControl] PASS family={family}" in text,
         "noFailMarker": "[NativeControl] FAIL" not in text,
     }
-    result = {"schemaVersion": 1, "engine": engine, "family": family, "loaderVersion": VERSIONS[family], "minecraft": "26.2",
+    result = {"schemaVersion": 1, "engine": engine, "family": family, "loaderVersion": VERSIONS[family], "minecraft": "26.3",
               "pass": all(checks.values()) and not error, "checks": checks, "exitCode": process.returncode,
               "timedOut": timed_out, "error": error, "inputDrift": drift, "seconds": round(time.monotonic() - started_at, 3),
               "proof": proof, "inputs": record(result_dir / "inputs.json"), "log": record(log), "instance": str(instance)}
@@ -582,7 +582,7 @@ def run_set(engine, family, mods, ticks=200, timeout=900, xmx="3G", level_type="
         env["NEOBRIC_JVM"] = (env.get("NEOBRIC_JVM", "") + " " + " ".join(java_args)).strip()
         old = stage / "run"
         # The launcher's two inputs, with launch-kernel-server.sh's BASE and NEO_RT defaults (as run_control records them).
-        carriers = {"base": Path(env.get("BASE", old / "neoforge-patched/patched-mc-neoforge-26.2.jar")),
+        carriers = {"base": Path(env.get("BASE", old / "neoforge-patched/patched-mc-neoforge-26.3.jar")),
                     "neoRuntime": Path(env.get("NEO_RT", old / "neoforge-runtime/neoforge-runtime.jar"))}
         identity = {"kernel": {"name": jar.name, "bytes": jar.stat().st_size, "sha256": sha(jar)},
                     "carriers": {k: {"name": v.name, "sha256": sha(v)} for k, v in carriers.items()}, "policy": policy}
@@ -683,8 +683,8 @@ def run_set(engine, family, mods, ticks=200, timeout=900, xmx="3G", level_type="
 # --- swap: a world written with a mod's MinecraftForge build, opened with its NeoForge build (C5c) -------------------
 #
 # The native oracle for "does the swap lose it natively too?" (D32: the swap oracle keeps native-controls' MinecraftForge
-# install). Native: create a world on the MinecraftForge 26.2-65.0.1 image with the Forge builds and a console script,
-# reopen it once there (old A/A), then open it on the NeoForge 26.2.0.93 image with the NeoForge builds and reopen.
+# install). Native: create a world on the MinecraftForge 26.3-66.1.9 image with the Forge builds and a console script,
+# reopen it once there (old A/A), then open it on the NeoForge 26.3.0.118 image with the NeoForge builds and reopen.
 # Neobric: open a world the old kernel wrote (forge-swap-make-old.sh) with the NeoForge builds on this checkout's kernel,
 # then reopen. Every phase is one server session (Done, the phase's console lines, save-all flush, stop) and every
 # phase's world is exported with world-snapshot.py; the swap's diffs are written beside them. Instances are APFS clones
@@ -900,7 +900,7 @@ def swap(engine, forge_mods, neo_mods, out, console=None, checks=None, old_world
                             "NEOBRIC_JVM": (os.environ.get("NEOBRIC_JVM", "") + " " + " ".join(java_args)).strip()})
             neo_command = [str(KERNEL / "run/launch-kernel-server.sh")]
             inputs["stage"] = {"NEOBRIC_OLD": str(stage),
-                               "base": record(Path(neo_env.get("BASE", stage / "run/neoforge-patched/patched-mc-neoforge-26.2.jar"))),
+                               "base": record(Path(neo_env.get("BASE", stage / "run/neoforge-patched/patched-mc-neoforge-26.3.jar"))),
                                "neoRuntime": record(Path(neo_env.get("NEO_RT", stage / "run/neoforge-runtime/neoforge-runtime.jar")))}
             inputs["oldWorld"] = str(Path(old_world).resolve())
             before = "old"

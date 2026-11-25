@@ -323,9 +323,9 @@ public final class NativeAbsentTargets {
 	static String describe(Ecosystem platform) {
 		if (platform == null) return "the mod's own platform";
 		return switch (platform) {
-			case FABRIC -> "vanilla 26.2";
+			case FABRIC -> "vanilla 26.3";
 
-			case NEOFORGE -> "NeoForge's patched 26.2";
+			case NEOFORGE -> "NeoForge's patched 26.3";
 		};
 	}
 

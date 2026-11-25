@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Predicate;
+
 import java.util.stream.Stream;
 
 import net.minecraft.resources.Identifier;
@@ -76,7 +76,7 @@ public final class KernelLootModifiers {
 		}
 
 		@Override
-		public Map<Identifier, Resource> listResources(String prefix, Predicate<Identifier> filter) {
+		public Map<Identifier, Resource> listResources(String prefix, ResourceManager.Selector filter) {
 			List<Identifier> hidden = new ArrayList<>();
 			Map<Identifier, Resource> kept = delegate.listResources(prefix, hiding(filter, hidden));
 			report(kept.size(), hidden);
@@ -84,7 +84,7 @@ public final class KernelLootModifiers {
 		}
 
 		@Override
-		public Map<Identifier, List<Resource>> listResourceStacks(String prefix, Predicate<Identifier> filter) {
+		public Map<Identifier, List<Resource>> listResourceStacks(String prefix, ResourceManager.Selector filter) {
 			List<Identifier> hidden = new ArrayList<>();
 			Map<Identifier, List<Resource>> kept = delegate.listResourceStacks(prefix, hiding(filter, hidden));
 			report(kept.size(), hidden);
@@ -101,13 +101,13 @@ public final class KernelLootModifiers {
 			return delegate.getResource(id);
 		}
 
-		private static Predicate<Identifier> hiding(Predicate<Identifier> filter, List<Identifier> hidden) {
+		private static ResourceManager.Selector hiding(ResourceManager.Selector filter, List<Identifier> hidden) {
 			return id -> {
 				if (isLegacyIndex(id)) {
 					hidden.add(id);
 					return false;
 				}
-				return filter.test(id);
+				return filter.isIncluded(id);
 			};
 		}
 

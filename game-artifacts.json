@@ -1,17 +1,17 @@
 {
   "comment": "sha1/size of the release assets named by the Forge-format install manifest. Regenerate from .neobric-build/out after rebuilding the game artifacts.",
   "artifacts": {
-    "patched-mc-neoforge-26.2.jar": {
-      "sha1": "67bbf24f850965e5943a1bfe0295ecb701d4465b",
-      "size": 35330166
+    "patched-mc-neoforge-26.3.jar": {
+      "sha1": "aa66fc45fd35a5b4c7fef41a47c308b423b3856b",
+      "size": 37263959
     },
     "neoforge-runtime.jar": {
-      "sha1": "ace8fdce777a1d1126abe7c19b27ce940dd0a542",
-      "size": 7994731
+      "sha1": "8cb4e4392578365ce23e6c9f9b1b09b87c10aa2d",
+      "size": 8127759
     },
-    "vanilla-reference-26.2.jar": {
-      "sha1": "1bf9ddaf32e130d8ea1540f0b1fff733cec5a655",
-      "size": 24988589
+    "vanilla-reference-26.3.jar": {
+      "sha1": "207d3d27ecca1fdd7a8ea2c530bea043fd6d0f39",
+      "size": 25845875
     }
   }
 }

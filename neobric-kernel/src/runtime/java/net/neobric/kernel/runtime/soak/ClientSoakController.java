@@ -300,7 +300,8 @@ public final class ClientSoakController {
 			if (!player.setGameMode(GameType.SURVIVAL) || player.gameMode() != GameType.SURVIVAL)
 				throw new IllegalStateException("the soak player could not be made a survival player; it is " + player.gameMode().getName());
 		}
-		player.setInvulnerable(true); player.setNoGravity(true);
+		// 26.3 removed Player.setInvulnerable; the ability flag is the same state.
+		player.getAbilities().invulnerable = true; player.setNoGravity(true);
 		player.getAbilities().mayfly = true; player.getAbilities().flying = true; player.onUpdateAbilities();
 	}
 	private static ServerLevel level(IntegratedServer server, int dimension) {

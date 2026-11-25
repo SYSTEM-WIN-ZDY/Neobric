@@ -19,10 +19,10 @@ package net.neobric.installer.kernel;
 /**
  * The upstream versions this installer builds against.
  *
- * <p>They are pins, not defaults: each one was chosen because a specific thing breaks at the neighbouring
- * versions, and the reason lives next to the number so nobody "updates" it back into the failure. Everything the
- * install produces is keyed on this set, so bumping any of them invalidates the cached artifacts that depend on
- * it.
+ * <p>They are pins, not defaults. Everything the install produces is keyed on this set, so moving one invalidates the
+ * cached artifacts that depend on it. The three upstream pins must move together: the game base is Minecraft +
+ * NeoForge's binary patches applied by NFRT, and its published coordinate is {@code <mc>-<neoforge>}. Bumping NFRT
+ * alone would rewrite that coordinate's bytes in place — {@code BaseCoordinatePinTest} refuses it for that reason.
  */
 final class Pins {
 
@@ -30,71 +30,43 @@ final class Pins {
 	}
 
 	/** The only Minecraft version this generation supports. */
-	static final String MINECRAFT = "26.2";
+	static final String MINECRAFT = "26.3";
 
 	/**
 	 * NeoForge, on the first release line rather than a beta.
 	 *
-	 * <p>This used to be {@code 26.2.0.38-beta}, because {@code .40-beta} deletes {@code ContainerScreenEvent}
-	 * and {@code .43-beta} deletes {@code PlayerInteractEvent$EntityInteractSpecific}, and the reference pack's
-	 * jei / sophisticatedcore / sophisticatedbackpacks still called them. Two things ended that:
-	 * {@code .57} and up are releases rather than betas, and the title screen brands whatever build it is running,
-	 * so a beta carrier tells every player it is a beta; and JEI now declares {@code neoforge [26.2.0.67,)}, which
-	 * {@code .38-beta} does not satisfy — staying put had become the thing that froze the pack.
-	 *
-	 * <p>Re-measured at the bump: {@code .38-beta → .88} removes 12 classes and adds 24; of the 98 jars in the
-	 * reference pack exactly two named anything removed, and the current builds of those mods name none of it.
-	 * Every {@code neoforge} versionRange declared in the pack is satisfied. The one thing only the class diff
-	 * caught is that {@code client.gui.ModListScreen} moved to {@code client.gui.modlist} — which the kernel's
-	 * mods-button redirect names, and which would have failed silently. {@code ForeignTypeCarrierTest} now checks
-	 * every such name against the carrier.
-	 *
-	 * <p>{@code .88 → .93} (the newest build for Minecraft 26.2): the userdev jar changes only its
-	 * {@code config.json} — {@code patches.lzma} and both access-transformer files are byte-identical, so the patched
-	 * game does not change. The universal jar adds and removes no class; its 18 changed entries are network
-	 * hardening (an ad-hoc channel cap in {@code NetworkRegistry.onMinecraftRegister}, default 2048, and a split
-	 * packet size cap in {@code GenericPacketSplitter}, default 128 MB), language files and the jar-in-jar index. Of
-	 * the libraries only sponge-mixin (0.17.3 → 0.17.4) and MixinExtras (0.5.4 → 0.5.5) move, and both come from the
-	 * parent classpath rather than this carrier. Newer NeoForge exists only for Minecraft 26.3.
- *
- * <p>The kernel stays on sponge-mixin 0.17.3 and MixinExtras 0.5.4 although native NeoForge {@code .93} (and Fabric
- * Loader 0.19.5) ship 0.17.4 / 0.5.5. Measured on 2026-10-30: with 0.17.4 / 0.5.5 three weave suites change verdict
- * (MixinAtShapeWeaveTest, NativeOccurrencePointWeaveTest, MixinStubRebindSliceWeaveTest — six tests whose controls no
- * longer separate the runs) and 0.17.4 adds compatibility level 17004, which FabricMixinCompat's table does not
- * name. That is a weave change to adapt to on its own, not something to carry inside a carrier bump.
+	 * <p>Pinned to the newest release for Minecraft 26.3 (the {@code <release>} entry of NeoForge's maven metadata).
+	 * Using a beta in a shipped game brands the title screen as a beta, and mod version ranges are written against
+	 * release builds. The kernel's mod ecosystem probes are re-measured whenever this moves; the compatibility gates
+	 * in {@code run/compat} are the evidence that a NeoForge bump did not silently change a class a mod calls.
 	 */
-	static final String NEOFORGE = "26.2.0.93";
+	static final String NEOFORGE = "26.3.0.118";
 
 	/**
-	 * NeoFormRuntime, pinned to the build actually validated rather than the newest published one.
+	 * NeoFormRuntime, pinned to the build actually validated rather than simply the newest published one.
 	 *
-	 * <p>NFRT's own jar digest is part of its cache key, so a different NFRT is entitled to produce different
-	 * bytes — and those bytes are the game base every Neobric instance runs on, staged as
-	 * {@code net.neobric:patched-mc-neoforge:<mc>-<neoforge>} ({@link Installer#artifactVersion}). That coordinate
-	 * does not name NFRT, so an NFRT bump would rewrite a published coordinate's bytes in place, which the
-	 * coordinate rule forbids: bump NFRT together with NeoForge, or put the NFRT build into the coordinate.
-	 * {@code BaseCoordinatePinTest} fails when this pin (or {@link #NFRT_RESULT}) moves alone.
-	 *
-	 * <p>2.0.18 is the build whose {@code gameJar} result was checked byte-for-byte against the reference
-	 * {@code patched-mc-neoforge-26.2.jar} (sha1 {@code 5b2970209ee12702117309576b08521aa38ae67b}); its
-	 * {@link #NFRT_RESULT} output for NeoForge 26.2.0.93 is sha1 {@code 67bbf24f850965e5943a1bfe0295ecb701d4465b}.
+	 * <p>NFRT's own jar digest is part of its cache key, so a different NFRT is entitled to produce different bytes —
+	 * and those bytes are the game base every Neobric instance runs on, staged as
+	 * {@code net.neobric:patched-mc-neoforge:<mc>-<neoforge>} ({@link Installer#artifactVersion}). That coordinate does
+	 * not name NFRT, so moving this pin without moving {@link #NEOFORGE} would rewrite a published coordinate's bytes
+	 * in place. {@code BaseCoordinatePinTest} fails when this pin (or {@link #NFRT_RESULT}) moves alone.
 	 */
-	static final String NFRT = "2.0.18";
+	static final String NFRT = "2.0.31";
 
 	/**
 	 * The NeoForm result Neobric takes out of NFRT: the game base it ships.
 	 *
 	 * <p>{@code gameJarNoRecomp} is the binary-patch path — {@code preProcessJar → binaryPatch →
-	 * copyUnpatchedClasses → applyDevTransforms} — and it produces the same 10,963 classes as the {@code gameJar}
-	 * recompile path in about six seconds, with no decompiler, no 4 GB heap and no {@code javac}.
+	 * copyUnpatchedClasses → applyDevTransforms} — which produces the same classes as the recompile path in seconds,
+	 * with no decompiler, no 4 GB heap and no {@code javac}.
 	 *
-	 * <p>It must not be {@code gameJarNoRecompWithNeoForge}: that variant routes through
-	 * {@code binaryWithNeoForge} and folds NeoForge's own classes into the jar, which would then define them
-	 * twice — once inside the base, once in {@code neoforge-runtime.jar}. {@link NfrtRunner} refuses such a jar.
+	 * <p>It must not be {@code gameJarNoRecompWithNeoForge}: that variant folds NeoForge's own classes into the jar,
+	 * where they would be defined twice (once inside the base, once in {@code neoforge-runtime.jar}). NfrtRunner
+	 * refuses such a jar.
 	 */
 	static final String NFRT_RESULT = "gameJarNoRecomp";
 
-	/** The NeoForge artifact NFRT is pointed at. The bare coordinate does not exist on the Maven. */
+	/** NeoForge's userdev coordinate; the bare coordinate does not exist on the Maven. */
 	static String neoforgeUserdevCoordinate() {
 		return "net.neoforged:neoforge:" + NEOFORGE + ":userdev";
 	}

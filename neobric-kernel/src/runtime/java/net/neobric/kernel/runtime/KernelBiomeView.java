@@ -42,9 +42,11 @@ public final class KernelBiomeView {
 				NeobricLog.info("[Neobric/Worldgen] NeoForge's biome modifiers now start from the climate a Fabric mod "
 						+ "gave %s (and every other biome it changed), not the one its constructor saw", holder.getRegisteredName());
 			}
+			// 26.3's constructor order is (climate, attributes, effects, generation): mobSpawnSettings()
+			// became the EnvironmentAttributeMap attributes() and moved ahead of effects.
 			return new ModifiableBiomeInfo.BiomeInfo(rawClimate == null ? original.climateSettings() : rawClimate,
-					rawEffects == null ? original.effects() : rawEffects, original.generationSettings(),
-					original.mobSpawnSettings());
+					original.attributes(), rawEffects == null ? original.effects() : rawEffects,
+					original.generationSettings());
 		} catch (Throwable failure) {
 			Caught.warn(failure, "[Neobric/Worldgen] could not read the current climate of a biome; NeoForge's "
 					+ "modifiers start from its original info");

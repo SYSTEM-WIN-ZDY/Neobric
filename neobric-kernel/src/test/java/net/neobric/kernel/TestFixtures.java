@@ -189,7 +189,7 @@ public final class TestFixtures {
 	 * the FABRIC references come from the vanilla-reference sidecar measured against it ({@link #vanillaReference},
 	 * {@link #launchSources}). Relative, for a test that resolves it against a root of its own.
 	 */
-	public static final String BASE_JAR = "neoforge-patched/patched-mc-neoforge-26.2.jar";
+	public static final String BASE_JAR = "neoforge-patched/patched-mc-neoforge-26.3.jar";
 
 	/** The NeoForge carrier, the one runtime jar a staged root has. */
 	public static final String NEO_CARRIER_JAR = "neoforge-runtime/neoforge-runtime.jar";
@@ -245,9 +245,9 @@ public final class TestFixtures {
 		}
 	}
 
-	/** Minecraft 26.2's own client jar inside {@link #minecraftDir()}. */
+	/** Minecraft 26.3's own client jar inside {@link #minecraftDir()}. */
 	public static Path vanillaJar() {
-		return minecraftDir().resolve("versions/26.2/26.2.jar");
+		return minecraftDir().resolve("versions/26.3/26.3.jar");
 	}
 
 	/**
@@ -261,7 +261,7 @@ public final class TestFixtures {
 		requireFiles(Fixture.MC_LIBRARIES, "the vanilla jar a vanilla reference is built from", vanillaJar());
 		Path out = Path.of(System.getProperty("user.dir"), "build", "vanilla-reference",
 				Integer.toHexString(base.toAbsolutePath().normalize().toString().hashCode()),
-				net.neobric.installer.kernel.VanillaReference.fileName("26.2"));
+				net.neobric.installer.kernel.VanillaReference.fileName("26.3"));
 		try {
 			return net.neobric.installer.kernel.VanillaReference.ensure(vanillaJar(), base, out).file();
 		} catch (IOException unbuildable) {
@@ -306,7 +306,7 @@ public final class TestFixtures {
 	}
 
 	/** The Fabric API build the real-bytecode tests are written against. */
-	public static final String FABRIC_API_JAR = "fabric-api-0.155.2+26.2.jar";
+	public static final String FABRIC_API_JAR = "fabric-api-0.167.0+26.3.jar";
 
 	/**
 	 * {@link #FABRIC_API_JAR}: the local merged pack's copy when there is one, else the jar the game side compiled

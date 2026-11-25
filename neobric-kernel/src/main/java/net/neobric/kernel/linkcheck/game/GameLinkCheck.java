@@ -211,7 +211,7 @@ public final class GameLinkCheck {
 	}
 
 	/** The game version whose version JSON {@link #launchLibraries} reads, as the launch scripts do. */
-	static final String GAME_VERSION = "26.2";
+	static final String GAME_VERSION = "26.3";
 
 	/**
 	 * The Minecraft libraries a launch puts on the game's class path, resolved as {@code run/launch-kernel-server.sh}

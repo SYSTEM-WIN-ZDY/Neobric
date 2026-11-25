@@ -129,7 +129,7 @@ final class JdkLocator {
 			message.append("\nTried:");
 			for (String r : rejected) message.append("\n  - ").append(r);
 		}
-		message.append("\nStart Minecraft 26.2 once so the launcher downloads its runtime, or pass --jdk <path>.");
+		message.append("\nStart Minecraft 26.3 once so the launcher downloads its runtime, or pass --jdk <path>.");
 		throw new IOException(message.toString());
 	}
 

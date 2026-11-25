@@ -79,8 +79,8 @@ public final class KernelBoot {
 	private KernelBoot() {
 	}
 
-	/** Used only when the base jar carries no {@code version.json}; the base is built from 26.2. */
-	private static final String FALLBACK_GAME_VERSION = "26.2";
+	/** Used only when the base jar carries no {@code version.json}; the base is built from 26.3. */
+	private static final String FALLBACK_GAME_VERSION = "26.3";
 
 	/** The two boot sides. */
 	public enum Side {

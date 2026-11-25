@@ -31,7 +31,7 @@ RELEASE_ROLES = frozenset({"vanilla", "neo-patched", "neo-runtime", "kernel", "k
 
 # The fixed platform (PLAN P0). A release reads each value out of the artifact it describes; a name, a path or a
 # stamp beside the file is not the version of the bytes being accepted.
-PINS = {"minecraft": "26.2", "neoforge": "26.2.0.93"}
+PINS = {"minecraft": "26.3", "neoforge": "26.3.0.118"}
 # Which roles carry which reading: the game jars their own version.json, the carrier its manifest. The sidecar holds no
 # version; what it records is the base and the vanilla jar it was measured against (sidecar_provenance).
 MINECRAFT_ROLES = ("vanilla", "neo-patched")
@@ -43,9 +43,9 @@ SIDECAR_PROPERTIES = "META-INF/neobric/vanilla-reference.properties"
 # carrier), plus the sidecar the gates' launchers hand the kernel (run/vanilla-reference-jar.sh takes
 # <stage>/vanilla-reference/ first while it records the base). The staged root resolves as build.gradle's stagedRoot
 # does when no -Pneobric.stagedRoot is given (staged_root), and the build hands that root to its tests as NEOBRIC_OLD.
-STAGED_BUILD_INPUTS = {"neo-patched": "neoforge-patched/patched-mc-neoforge-26.2.jar",
+STAGED_BUILD_INPUTS = {"neo-patched": "neoforge-patched/patched-mc-neoforge-26.3.jar",
                        "neo-runtime": "neoforge-runtime/neoforge-runtime.jar",
-                       "sidecar": "vanilla-reference/vanilla-reference-26.2.jar"}
+                       "sidecar": "vanilla-reference/vanilla-reference-26.3.jar"}
 
 # The staged inputs DevPrepare builds and stamps (<jar>.pins: the installer's Pins.stamp(); a stamp written before C6
 # also carries the merge tools' digest after it, and only its mc= and neoforge= values are judged). The
