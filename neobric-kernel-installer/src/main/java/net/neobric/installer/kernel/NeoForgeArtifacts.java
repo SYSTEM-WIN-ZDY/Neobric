@@ -34,7 +34,9 @@ import java.util.Map;
  */
 final class NeoForgeArtifacts {
 
-	private static final String NEOFORGED_MVN = "https://maven.neoforged.net/releases";
+	// NeoForge's own CDN serves the same artifacts as the Maven, without the latter's reachability problems
+	// on mainland networks. The Maven stays the fallback (see ArtifactBuilder / NeoForgeRuntimeBuilder).
+	private static final String NEOFORGED_MVN = "https://neoforged.forgecdn.net/releases";
 	private static final String CENTRAL = "https://repo1.maven.org/maven2";
 
 	final String mcVersion;
