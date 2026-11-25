@@ -543,9 +543,6 @@ public final class MixinHandlerShim {
 		return true;
 	}
 
-	private static boolean staticnessAgrees(MethodNode handler, MethodNode target) {
-		return ((handler.access & Opcodes.ACC_STATIC) != 0) == ((target.access & Opcodes.ACC_STATIC) != 0);
-	}
 
 	private static AnnotationNode injectOf(MethodNode method) {
 		AnnotationNode found = find(method.visibleAnnotations);

@@ -111,15 +111,6 @@ public final class NativeOccurrences {
 		return String.valueOf(value);
 	}
 
-	/** The point a handed-over {@code @At} was written as, or its value when it was not handed over. */
-	static String writtenPoint(AnnotationNode at) {
-		String value = MixinFit.asString(MixinFit.value(at, "value"));
-		if (!NativeOccurrencePoint.VALUE.equals(value)) return value;
-		for (String arg : MixinFit.stringList(MixinFit.value(at, "args"))) {
-			if (arg.startsWith(NativeOccurrencePoint.POINT + "=")) return arg.substring(NativeOccurrencePoint.POINT.length() + 1);
-		}
-		return value;
-	}
 
 	private static void set(AnnotationNode at, String key, Object value) {
 		if (at.values == null) at.values = new ArrayList<>();

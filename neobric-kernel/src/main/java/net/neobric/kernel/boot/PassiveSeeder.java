@@ -798,18 +798,6 @@ public final class PassiveSeeder {
 		return name == null || name.isBlank() ? mod.getId() : name;
 	}
 
-	/** Sets a field that a future carrier version may not have — a rename must not cost the whole seeding. */
-	private static void setOptionalInstanceField(Class<?> owner, String name, Object target, Object value) {
-		try {
-			setInstanceField(owner, name, target, value);
-		} catch (NoSuchFieldException absent) {
-			// a field a future carrier version may not have — leaving it at its default
-			Caught.expected(absent);
-		} catch (Exception unsettable) {
-			Caught.warn(unsettable, "[Neobric/Seed] could not set %s.%s — leaving it at its default",
-					owner.getSimpleName(), name);
-		}
-	}
 
 	/**
 	 * Fills a constructor-free {@code ModFileInfo}. Every field a reader can reach is set to a real value; the two

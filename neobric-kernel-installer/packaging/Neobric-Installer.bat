@@ -14,9 +14,9 @@ rem
 rem Nothing here exits without either starting the installer or leaving a message on screen.
 
 set "JAR="
-for %%J in ("%~dp0forbric-kernel-installer*.jar") do set "JAR=%%~fJ"
+for %%J in ("%~dp0neobric-kernel-installer*.jar") do set "JAR=%%~fJ"
 if not defined JAR (
-  echo Could not find forbric-kernel-installer*.jar next to this script.
+  echo Could not find neobric-kernel-installer*.jar next to this script.
   echo Keep the two files in the same folder.
   echo.
   pause

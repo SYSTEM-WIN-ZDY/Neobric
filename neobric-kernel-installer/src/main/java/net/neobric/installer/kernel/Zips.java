@@ -74,21 +74,6 @@ final class Zips {
 		}
 	}
 
-	/** Extract the named entries into {@code destDir} (creating parents), overwriting — like {@code unzip -o}. */
-	static void extractEntries(Path zip, Path destDir, String... names) throws IOException {
-		try (ZipFile zf = new ZipFile(zip.toFile())) {
-			for (String name : names) {
-				ZipEntry e = zf.getEntry(name);
-				if (e == null) throw new IOException("entry '" + name + "' not found in " + zip.getFileName());
-				Path dest = destDir.resolve(name);
-				Files.createDirectories(dest.getParent());
-				try (InputStream in = zf.getInputStream(e)) {
-					Files.copy(in, dest, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-				}
-			}
-		}
-	}
-
 	/**
 	 * The one time every entry {@link #writeJar} writes carries, the same one {@link VanillaReference} uses.
 	 *

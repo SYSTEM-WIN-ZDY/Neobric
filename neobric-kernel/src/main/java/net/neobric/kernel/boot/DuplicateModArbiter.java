@@ -867,14 +867,6 @@ public final class DuplicateModArbiter {
 				+ "them, so isModLoaded still answers: %s", universalAliases.size(), byEcosystem);
 	}
 
-	private static List<String> contestedOf(Claim claim, Map<String, Claim> winners) {
-		List<String> lost = new ArrayList<>();
-		for (String id : claim.modIds()) {
-			if (winners.get(id) != null && winners.get(id) != claim) lost.add(id);
-		}
-		return lost;
-	}
-
 	/** Per-mod override first, then the global ecosystem preference, then first-by-path. */
 	private static Claim pick(String modId, List<Claim> claimants) {
 		return pick(modId, claimants, preference());
