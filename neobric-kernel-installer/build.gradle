@@ -213,6 +213,104 @@ tasks.register('bundleNeobric') {
 sourceSets.main.resources.srcDir genLinkCheck
 processResources.dependsOn 'bundleLinkCheck'
 
+// ---- Forge-format installer manifest: what devL's NeoForge-style install reads ----
+//
+// devL treats this jar exactly like a NeoForge installer: it reads install_profile.json + version.json and
+// unpacks maven/<path> for every library listed there. The profile is generated rather than checked in so the
+// bundled jars' sha1/size always match the payload THIS build produced. The three game artifacts are not
+// payload — they are Mojang's and NeoForge's code, built per player by ArtifactBuilder — so the profile names
+// them as release assets that devL downloads into libraries/ before writing the version JSON.
+def forgeResources = layout.buildDirectory.dir('generated-forge')
+
+tasks.register('bundleForgeManifest') {
+	description = 'Add install_profile.json, version.json and a maven payload for NeoForge-style installers.'
+	dependsOn 'bundleNeobric'
+	def manifestFile = new File(genResources.get().asFile, 'neobric-kernel-libraries.json')
+	inputs.file(file('../version.json'))
+	inputs.file(manifestFile).withPropertyName('bundledLibraries')
+	inputs.file(file('src/main/java/net/neobric/installer/kernel/Installer.java'))
+	inputs.file(file('src/main/java/net/neobric/installer/kernel/Pins.java'))
+	outputs.dir(forgeResources)
+
+	doLast {
+		def versionInfo = new groovy.json.JsonSlurper().parse(file('../version.json'))
+		def mc = versionInfo.minecraft as String
+		def installerUrl = versionInfo.assets[versionInfo.installer] as String
+		def releaseBase = installerUrl.substring(0, installerUrl.lastIndexOf('/') + 1)
+
+		def matcher = file('src/main/java/net/neobric/installer/kernel/Pins.java').text =~ /NEOFORGE\s*=\s*"([^"]+)"/
+		if (!matcher.find()) throw new GradleException('no NEOFORGE pin in Pins.java')
+		def neo = matcher.group(1)
+		matcher = file('src/main/java/net/neobric/installer/kernel/Installer.java').text =~ /MAIN_CLASS\s*=\s*"([^"]+)"/
+		if (!matcher.find()) throw new GradleException('no MAIN_CLASS in Installer.java')
+		def mainClass = matcher.group(1)
+
+		def outDir = forgeResources.get().asFile
+		outDir.deleteDir()
+		outDir.mkdirs()
+
+		def coordinatePath = { String coordinate ->
+			def parts = coordinate.split(':')
+			"${parts[0].replace('.', '/')}/${parts[1]}/${parts[2]}/${parts[1]}-${parts[2]}.jar"
+		}
+		def artifactEntry = { String coordinate, String path, String url, String sha1, long size ->
+			def artifact = [path: path]
+			if (sha1) artifact.sha1 = sha1
+			if (size > 0) artifact.size = size
+			if (url) artifact.url = url
+			[name: coordinate, downloads: [artifact: artifact]]
+		}
+
+		def libraries = []
+		def manifest = new groovy.json.JsonSlurper().parse(manifestFile)
+		manifest.libraries.each { lib ->
+			libraries << artifactEntry(lib.coordinate as String, lib.path as String, null, lib.sha1 as String,
+					(lib.size ?: 0) as long)
+			def src = new File(genResources.get().asFile, (lib.resource as String).substring(1))
+			def dest = new File(outDir, 'maven/' + lib.path)
+			dest.parentFile.mkdirs()
+			dest.bytes = src.bytes
+		}
+
+		// The jars the kernel opens the game with. Built per player from upstream distributions and published as
+		// release assets; never bundled. No sha1/size here — devL validates a downloaded jar as an archive, and
+		// a release may replace an asset without forcing this installer to be rebuilt.
+		def gameArtifacts = [
+			[coordinate: "net.neobric:patched-mc-neoforge:${mc}-${neo}", asset: "patched-mc-neoforge-${mc}.jar", flag: '--gameJar'],
+			[coordinate: "net.neobric:neoforge-runtime:${neo}", asset: 'neoforge-runtime.jar', flag: '--runtimeJar'],
+			[coordinate: "net.neobric:vanilla-reference:${mc}-${neo}", asset: "vanilla-reference-${mc}.jar", flag: '--nativeReference'],
+		]
+		def game = []
+		gameArtifacts.each { a ->
+			def path = coordinatePath(a.coordinate as String)
+			libraries << artifactEntry(a.coordinate as String, path, releaseBase + a.asset, null, 0L)
+			game << a.flag
+			game << "\${library_directory}/${path}"
+		}
+		// MC libraries the kernel owns. devL fills this from the classpath it already builds at launch, so the
+		// manifest never has to bake in a library list that goes stale with the base version.
+		game << '--libraryPath'
+		game << '${library_paths}'
+
+		def profile = [
+			id           : "${mc}-neobric",
+			inheritsFrom : mc,
+			type         : 'release',
+			mainClass    : mainClass,
+			arguments    : [game: game, jvm: []],
+			libraries    : libraries,
+			data         : [:],
+			processors   : [],
+		]
+		def written = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(profile))
+		new File(outDir, 'install_profile.json').text = written
+		// devL's analyse step reads version.json too. An identical copy only repeats library entries there
+		// (deduplicated by target path); the final version JSON comes from install_profile.json itself.
+		new File(outDir, 'version.json').text = written
+		println "bundleForgeManifest -> ${libraries.size()} libraries, ${gameArtifacts.size()} game artifacts from ${releaseBase}"
+	}
+}
+
 // A slim installer carries no library payload and downloads it from the release at install time. The bundled
 // build stays the default because it is the one that works with no network.
 //   ./gradlew jar             bundled (self-contained)
@@ -220,7 +318,8 @@ processResources.dependsOn 'bundleLinkCheck'
 def slim = project.hasProperty('slim')
 if (!slim) {
 	sourceSets.main.resources.srcDir genResources
-	processResources.dependsOn 'bundleNeobric'
+	sourceSets.main.resources.srcDir forgeResources
+	processResources.dependsOn 'bundleNeobric', 'bundleForgeManifest'
 }
 
 // Bake the release coordinates into the jar. RemoteSource reads this at runtime; its manifestSha256 is the
