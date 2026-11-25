@@ -30,7 +30,7 @@ public final class DevPrepare {
 		Path mc = Path.of(args[0]).toAbsolutePath();
 		Path stage = Path.of(args[1]).toAbsolutePath();
 		JdkLocator.Jvm jvm = JdkLocator.locate(mc, Path.of(args[2]), System.out::println);
-		if (jvm.feature() < 25) throw new IOException("Minecraft 26.2 development needs JDK 25 or newer");
+		if (jvm.feature() < 25) throw new IOException("Minecraft 26.3 development needs JDK 25 or newer");
 		Path version = mc.resolve("versions").resolve(Pins.MINECRAFT);
 		if (!Files.isRegularFile(version.resolve(Pins.MINECRAFT + ".jar"))
 				|| !Files.isRegularFile(version.resolve(Pins.MINECRAFT + ".json"))) {

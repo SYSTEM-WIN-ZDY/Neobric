@@ -23,7 +23,7 @@ import java.util.zip.ZipOutputStream;
  * <p>{@code --doctor} judges a supplied set with the same checks, so its report is checked here too.
  */
 public final class SuppliedArtifactContentTest {
-	private static final String MC = "26.2";
+	private static final String MC = "26.3";
 	private static final String BASE = ArtifactBuilder.BASE;
 	private static final String NEO = ArtifactBuilder.NEOFORGE_RUNTIME;
 
@@ -45,7 +45,7 @@ public final class SuppliedArtifactContentTest {
 		int checks = 0;
 
 		// ---- the real shapes pass ----
-		Path base = jar(work.resolve("ok/patched-mc-neoforge-26.2.jar"), patchedGame(MC, true, false, false));
+		Path base = jar(work.resolve("ok/patched-mc-neoforge-26.3.jar"), patchedGame(MC, true, false, false));
 		Path neo = jar(work.resolve("ok/neoforge-runtime.jar"), neoRuntime(Pins.NEOFORGE));
 		requireOk(BASE, base);
 		requireOk(NEO, neo);
@@ -55,10 +55,10 @@ public final class SuppliedArtifactContentTest {
 		Path stage = work.resolve("stage");
 		Files.createDirectories(stage.resolve("neoforge-patched"));
 		Files.createDirectories(stage.resolve("neoforge-runtime"));
-		Files.copy(base, stage.resolve("neoforge-patched/patched-mc-neoforge-26.2.jar"));
+		Files.copy(base, stage.resolve("neoforge-patched/patched-mc-neoforge-26.3.jar"));
 		Files.copy(neo, stage.resolve("neoforge-runtime/neoforge-runtime.jar"));
 		GameArtifacts staged = GameArtifacts.locate(MC, stage);
-		require(staged.get(BASE).equals(stage.resolve("neoforge-patched/patched-mc-neoforge-26.2.jar"))
+		require(staged.get(BASE).equals(stage.resolve("neoforge-patched/patched-mc-neoforge-26.3.jar"))
 				&& staged.get(NEO).equals(stage.resolve("neoforge-runtime/neoforge-runtime.jar")), "the stage layout was not found");
 		checks += 4;
 
@@ -91,13 +91,13 @@ public final class SuppliedArtifactContentTest {
 		}
 
 		// ---- Minecraft, but not NeoForge's patched game ----
-		requireProblem(BASE, jar(work.resolve("vanilla.jar"), patchedGame(MC, false, false, false)), "plain Minecraft 26.2");
+		requireProblem(BASE, jar(work.resolve("vanilla.jar"), patchedGame(MC, false, false, false)), "plain Minecraft 26.3");
 		requireProblem(BASE, jar(work.resolve("mc-26.1.jar"), patchedGame("26.1", true, false, false)),
-				"Minecraft 26.1, but this install is for Minecraft 26.2");
+				"Minecraft 26.1, but this install is for Minecraft 26.3");
 		// The merged base Neobric 0.3.x and earlier built: refused by name, whichever of its marks it shows.
 		requireProblem(BASE, jar(work.resolve("mc-merged.jar"), patchedGame(MC, true, true, false)), OLD_BASE_EN);
 		requireProblem(BASE, jar(work.resolve("mc-forge.jar"), patchedGame(MC, false, true, false)),
-				"It is Minecraft 26.2 patched by MinecraftForge.");
+				"It is Minecraft 26.3 patched by MinecraftForge.");
 		requireProblem(BASE, jar(work.resolve("mc-merged-index.jar"), patchedGame(MC, true, false, true)), OLD_BASE_EN);
 		checks += 5;
 
@@ -112,8 +112,8 @@ public final class SuppliedArtifactContentTest {
 		checks += 4;
 
 		// ---- the right runtime, built for another version: 0.2.0's NeoForge runtime passed all of the above ----
-		requireProblem(NEO, jar(work.resolve("neoforge-runtime-0.2.0.jar"), neoRuntime("26.2.0.38-beta")),
-				"It was built for NeoForge 26.2.0.38-beta; this installer needs " + Pins.NEOFORGE + ".");
+		requireProblem(NEO, jar(work.resolve("neoforge-runtime-0.2.0.jar"), neoRuntime("26.3.0.38-beta")),
+				"It was built for NeoForge 26.3.0.38-beta; this installer needs " + Pins.NEOFORGE + ".");
 		Map<String, byte[]> unversioned = neoRuntime(Pins.NEOFORGE);
 		unversioned.remove("META-INF/MANIFEST.MF");
 		requireProblem(NEO, jar(work.resolve("neoforge-runtime-no-manifest.jar"), unversioned),
@@ -135,7 +135,7 @@ public final class SuppliedArtifactContentTest {
 
 		// ---- the whole set: every bad file named at once, with the way out ----
 		Path wrong = Files.createDirectories(work.resolve("wrong"));
-		Files.copy(gson, wrong.resolve("patched-mc-neoforge-26.2.jar"));
+		Files.copy(gson, wrong.resolve("patched-mc-neoforge-26.3.jar"));
 		Files.copy(neoInstaller, wrong.resolve("neoforge-runtime.jar"));
 		try {
 			GameArtifacts.locate(MC, wrong).verifyContents(MC);
@@ -143,7 +143,7 @@ public final class SuppliedArtifactContentTest {
 		} catch (IOException expected) {
 			String message = expected.getMessage();
 			for (String part : List.of("these files are not the game files Neobric needs",
-					wrong.resolve("patched-mc-neoforge-26.2.jar").toString(),
+					wrong.resolve("patched-mc-neoforge-26.3.jar").toString(),
 					wrong.resolve("neoforge-runtime.jar").toString(),
 					"Leave \"Built artifacts\" empty")) {
 				require(message.contains(part), "the refusal does not say \"" + part + "\":\n" + message);
@@ -152,12 +152,12 @@ public final class SuppliedArtifactContentTest {
 		checks++;
 
 		// ---- the installer refuses it before anything is downloaded, staged or written ----
-		// versions/26.2 holds a jar and an unparseable JSON: if the supplied set were judged after the base version
+		// versions/26.3 holds a jar and an unparseable JSON: if the supplied set were judged after the base version
 		// is read, this would fail on the JSON (or, with no base at all, go to Mojang) instead of on the files.
 		Path mcDir = work.resolve("minecraft");
-		Path baseVersion = Files.createDirectories(mcDir.resolve("versions/26.2"));
-		Files.writeString(baseVersion.resolve("26.2.json"), "not json");
-		Files.write(baseVersion.resolve("26.2.jar"), new byte[0]);
+		Path baseVersion = Files.createDirectories(mcDir.resolve("versions/26.3"));
+		Files.writeString(baseVersion.resolve("26.3.json"), "not json");
+		Files.write(baseVersion.resolve("26.3.jar"), new byte[0]);
 		try {
 			new Installer(line -> { }).install(mcDir, MC, wrong);
 			throw new AssertionError("the installer installed renamed jars");
@@ -165,14 +165,14 @@ public final class SuppliedArtifactContentTest {
 			require(expected.getMessage().contains("not the game files Neobric needs"),
 					"refused for the wrong reason (was the base version read first?): " + expected.getMessage());
 		}
-		require(!Files.exists(mcDir.resolve("versions/26.2-neobric")), "a profile directory was written");
+		require(!Files.exists(mcDir.resolve("versions/26.3-neobric")), "a profile directory was written");
 		require(!Files.exists(mcDir.resolve("libraries")), "something was staged into libraries/");
 		require(!Files.exists(mcDir.resolve(".neobric-build")), "the link-check tools were unpacked for a refused set");
 		checks++;
 
 		// ---- a missing file: the way out comes first, the developer detail after ----
 		Path partial = Files.createDirectories(work.resolve("partial"));
-		Files.copy(base, partial.resolve("patched-mc-neoforge-26.2.jar"));
+		Files.copy(base, partial.resolve("patched-mc-neoforge-26.3.jar"));
 		try {
 			GameArtifacts.locate(MC, partial);
 			throw new AssertionError("an incomplete set was located");
@@ -189,7 +189,7 @@ public final class SuppliedArtifactContentTest {
 
 		// ---- an older Neobric's stage: no base by the new name, but its merged base by the old one, said so ----
 		Path older = Files.createDirectories(work.resolve("older/merged-base"));
-		Files.copy(base, older.resolve("patched-mc-merged-26.2.jar"));
+		Files.copy(base, older.resolve("patched-mc-merged-26.3.jar"));
 		Files.createDirectories(work.resolve("older/neoforge-runtime"));
 		Files.copy(neo, work.resolve("older/neoforge-runtime/neoforge-runtime.jar"));
 		try {
@@ -197,8 +197,8 @@ public final class SuppliedArtifactContentTest {
 			throw new AssertionError("an older Neobric's stage was located");
 		} catch (IOException expected) {
 			String message = expected.getMessage();
-			require(message.contains("cannot find patched-mc-neoforge-26.2.jar in "), "the missing base not named: " + message);
-			require(message.contains("This directory holds " + older.resolve("patched-mc-merged-26.2.jar") + ", the "
+			require(message.contains("cannot find patched-mc-neoforge-26.3.jar in "), "the missing base not named: " + message);
+			require(message.contains("This directory holds " + older.resolve("patched-mc-merged-26.3.jar") + ", the "
 					+ "merged game base Neobric 0.3.x or earlier (or a 0.4.0-dev build that still had MinecraftForge) "
 					+ "built; it still carries MinecraftForge's patches"), "the old merged base not named: " + message);
 		}
@@ -234,7 +234,7 @@ public final class SuppliedArtifactContentTest {
 		// The base there, a MinecraftForge runtime in the NeoForge runtime's place: "present" and "WRONG FILE", and the
 		// wrong file's reason, with the way out once.
 		Path half = Files.createDirectories(work.resolve("doctor-half"));
-		Files.copy(base, half.resolve("patched-mc-neoforge-26.2.jar"));
+		Files.copy(base, half.resolve("patched-mc-neoforge-26.3.jar"));
 		Files.copy(forgeRuntime, half.resolve("neoforge-runtime.jar"));
 		out.clear();
 		report = new Doctor(out::add).examine(mcDir, null, half);
@@ -259,7 +259,7 @@ public final class SuppliedArtifactContentTest {
 		for (String line : List.of("    missing  " + ArtifactBuilder.BASE, "    present  " + ArtifactBuilder.NEOFORGE_RUNTIME)) {
 			require(out.contains(line), "no line \"" + line + "\":\n" + text);
 		}
-		require(text.contains("cannot find patched-mc-neoforge-26.2.jar in " + runtimeOnly), "the missing file is not named:\n" + text);
+		require(text.contains("cannot find patched-mc-neoforge-26.3.jar in " + runtimeOnly), "the missing file is not named:\n" + text);
 		checks++;
 
 		// Negative control: the same directory completed with the right files is ready.
@@ -403,7 +403,7 @@ public final class SuppliedArtifactContentTest {
 			else System.setProperty("neobric.dialogLanguage", before);
 		}
 		require(OLD_BASE_ZH.equals(chinese), "the Chinese old-base problem is not the expected sentence: " + chinese);
-		require(chineseDirectory.contains("这个目录里有 " + older.resolve("patched-mc-merged-26.2.jar") + "，它是 Neobric "
+		require(chineseDirectory.contains("这个目录里有 " + older.resolve("patched-mc-merged-26.3.jar") + "，它是 Neobric "
 				+ "0.3.x 或更早版本（或仍带 MinecraftForge 的 0.4.0-dev 开发构建）生成的合并游戏底包"),
 				"the Chinese directory line does not name the old merged base: " + chineseDirectory);
 		for (String said : List.of(english, chinese, chineseDirectory, InstallerText.oldMergedBaseInDirectory("x"))) {

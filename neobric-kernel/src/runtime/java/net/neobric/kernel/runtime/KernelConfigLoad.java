@@ -101,7 +101,8 @@ public final class KernelConfigLoad {
 	 */
 	public static void openAtRegistration(ModConfig config) {
 		if (config == null || "off".equalsIgnoreCase(System.getProperty(OPEN_ON_REGISTER_PROPERTY, "on"))) return;
-		if (config.getType() == ModConfig.Type.SERVER || config.getLoadedConfig() != null) return;
+		// 26.3 renamed SERVER to SYNCED; a synced config still opens per world, STARTUP is already open.
+		if (config.getType() == ModConfig.Type.SYNCED || config.getLoadedConfig() != null) return;
 		try {
 			open(openConfig(), config, FMLPaths.CONFIGDIR.get(), config.getType().name(), "registration");
 		} catch (Throwable t) {

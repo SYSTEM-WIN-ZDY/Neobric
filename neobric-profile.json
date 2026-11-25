@@ -1,13 +1,12 @@
 {
   "id": "neobric-0.3.0",
-  "inheritsFrom": "26.2",
+  "inheritsFrom": "26.3",
   "type": "release",
   "mainClass": "net.neobric.loader.impl.launch.NeobricClient",
   "arguments": {
     "game": [],
     "jvm": [
-      "-Djava.awt.headless=true",
-      "-Dfabric.addMods=${library_directory}/net/forbric/forbricruntime/0.1.0/forbricruntime-0.1.0.jar"
+      "-Djava.awt.headless=true"
     ]
   },
   "libraries": [
@@ -194,25 +193,11 @@
       }
     },
     {
-      "name": "net.forbric:forbric-loader:0.1.0",
-      "sha1": "907d81ac541675010005393a13f7c239d0e0acb1",
-      "size": 742074,
+      "name": "net.fabricmc:intermediary:26.3",
       "downloads": {
         "artifact": {
-          "path": "net/forbric/forbric-loader/0.1.0/forbric-loader-0.1.0.jar",
-          "url": "https://codeberg.org/SYSTEM-WIN-ZDY/Neobric/releases/download/v0.3.0/neobric-loader.jar",
-          "sha1": "907d81ac541675010005393a13f7c239d0e0acb1",
-          "size": 742074
-        }
-      }
-    },
-    {
-      "name": "net.fabricmc:intermediary:26.2",
-      "url": "https://maven.fabricmc.net/",
-      "downloads": {
-        "artifact": {
-          "path": "net/fabricmc/intermediary/26.2/intermediary-26.2.jar",
-          "url": "https://maven.fabricmc.net/net/fabricmc/intermediary/26.2/intermediary-26.2.jar"
+          "path": "net/fabricmc/intermediary/26.3/intermediary-26.3.jar",
+          "url": "https://maven.fabricmc.net/net/fabricmc/intermediary/26.3/intermediary-26.3.jar"
         }
       }
     }

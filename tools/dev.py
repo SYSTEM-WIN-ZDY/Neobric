@@ -22,18 +22,18 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 KERNEL = ROOT / 'neobric-kernel'
 STATE = KERNEL / '.dev'
-MC_VERSION = '26.2'
+MC_VERSION = '26.3'
 API_PINS = (
-    ('fabric-api-0.155.2+26.2.jar',
-     'https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.155.2+26.2/fabric-api-0.155.2+26.2.jar',
-     'd6518c770024cbe8a556248f16fcdbb91c6a62f50227a6c3bae8190511e2c1b8'),
+    ('fabric-api-0.167.0+26.3.jar',
+     'https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.167.0+26.3/fabric-api-0.167.0+26.3.jar',
+     'ec6c9dbd884d68ae071fdc96cbdd91f2a5256bf3085a3b457e475827b31cad19'),
     ('energy-5.0.0.jar', 'https://maven.modmuss50.me/teamreborn/energy/5.0.0/energy-5.0.0.jar',
      '889afc438d3e4add5cfdac76517da7987a2c495e4731690a56f2c5dee775db59'),
 )
 # The staged files a launch reads, by role: the game base (NeoForge's patched game, the NFRT output DevPrepare stages)
 # and the one carrier, NeoForge's runtime. The merged base and the MinecraftForge carrier are gone with MinecraftForge;
 # DevPrepare removes their directories from a stage this checkout owns (owned_stage) and leaves shared stages alone.
-STAGED_BASE = 'neoforge-patched/patched-mc-neoforge-26.2.jar'
+STAGED_BASE = 'neoforge-patched/patched-mc-neoforge-26.3.jar'
 STAGED_NEO_CARRIER = 'neoforge-runtime/neoforge-runtime.jar'
 # The NeoForge canary mod every gate stages (see CANARIES).
 STAGED_NEO_CANARY = 'neoforge-runtime/neobricneolive.jar'
@@ -44,7 +44,7 @@ GAME_METADATA_JAR = 'neobric-game-metadata.jar'
 STAGED_GAME_METADATA = STAGED_BASE.rsplit('/', 1)[0] + '/' + GAME_METADATA_JAR
 # Launched (--nativeReference): how vanilla compiled each class, measured against the base. Its provenance records the
 # base's SHA-1 (sidecar_problem), the only guard there is: the base embeds no index of its own to fall back on.
-VANILLA_REFERENCE = 'vanilla-reference/vanilla-reference-26.2.jar'
+VANILLA_REFERENCE = 'vanilla-reference/vanilla-reference-26.3.jar'
 VANILLA_REFERENCE_PROVENANCE = 'META-INF/neobric/vanilla-reference.properties'
 # The build stamps beside staged artifacts: NeoForge's patched game (the base) and the NeoForge carrier, which DevPrepare
 # stages with the artifacts. Each begins with the installer's Pins.stamp(); an artifact whose stamp names other pins was
@@ -518,7 +518,7 @@ def launch_arguments(side, info, mc, stage, instance, natives, jvm=(), game=(), 
                         '--nativeReference', str(stage / VANILLA_REFERENCE),
                         '--', '--gameDir', str(instance)]
     if side == 'client':
-        args += ['--version', '26.2-neobric-dev', '--assetsDir', str(mc / 'assets'),
+        args += ['--version', '26.3-neobric-dev', '--assetsDir', str(mc / 'assets'),
                  '--assetIndex', metadata['assetIndex']['id'], '--accessToken', '0',
                  '--username', 'NeobricDev', '--uuid', '00000000000000000000000000000000',
                  '--userType', 'legacy', '--versionType', 'release']

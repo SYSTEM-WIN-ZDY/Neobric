@@ -25,7 +25,8 @@ public final class BaseCoordinatePinTest {
 	 * published from. Add rows; never edit one (tools/test_pins.py holds the same rows).
 	 */
 	private static final List<List<String>> RECORDED = List.of(
-			List.of("2.0.18", "gameJarNoRecomp", "26.2-26.2.0.93", "67bbf24f850965e5943a1bfe0295ecb701d4465b"));
+			List.of("2.0.18", "gameJarNoRecomp", "26.2-26.2.0.93", "67bbf24f850965e5943a1bfe0295ecb701d4465b"),
+			List.of("2.0.31", "gameJarNoRecomp", "26.3-26.3.0.118", "aa66fc45fd35a5b4c7fef41a47c308b423b3856b"));
 
 	public static void main(String[] args) {
 		String version = Installer.artifactVersion(ArtifactBuilder.BASE, Pins.MINECRAFT);

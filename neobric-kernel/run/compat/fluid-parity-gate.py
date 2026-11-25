@@ -77,8 +77,8 @@ MOD_CASES = [  # name, commands; native NeoForge's server decides every one
     ('V_place', ['setblock {xp} {y} {z} water', 'setblock {x} {y} {z} lava']),
     ('V_neighbour', ['setblock {x} {y} {z} lava', 'setblock {xp} {y} {z} water']),
 ]
-NATIVE = ('neo', 'net/neoforged/neoforge/26.2.0.93',
-          'libraries/net/neoforged/minecraft-server-patched/26.2.0.93/minecraft-server-patched-26.2.0.93.jar')
+NATIVE = ('neo', 'net/neoforged/neoforge/26.3.0.118',
+          'libraries/net/neoforged/minecraft-server-patched/26.3.0.118/minecraft-server-patched-26.3.0.118.jar')
 FIRED = re.compile(r'\[FluidCanary\] neoforge \w+ rule fired at (-?\d+), (-?\d+), (-?\d+)')
 
 
@@ -318,7 +318,7 @@ def main():
                         + ', '.join(f'{k} vanilla={vanilla["cells"].get(k)} neobric={neobric["cells"].get(k)}' for k in differing_cells[:12]))
     jar = kernel / 'build/libs/neobric-kernel-0.1.0-SNAPSHOT.jar'
     mc = Path(os.environ.get('MC_DIR', Path.home() / 'Library/Application Support/minecraft'))
-    vanilla_jar = Path(os.environ.get('VANILLA_JAR', mc / 'versions/26.2/26.2.jar'))
+    vanilla_jar = Path(os.environ.get('VANILLA_JAR', mc / 'versions/26.3/26.3.jar'))
     summary = dict(passed=not failures, failures=failures,
                    kernel_sha256=hashlib.sha256(jar.read_bytes()).hexdigest() if jar.is_file() else None,
                    vanilla_jar_sha256=hashlib.sha256(vanilla_jar.read_bytes()).hexdigest() if vanilla_jar.is_file() else None,

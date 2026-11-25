@@ -25,6 +25,7 @@ COORDINATE_PIN_TEST = ROOT / 'neobric-kernel-installer/src/test/java/net/neobric
 # makes editing a published row in place fail (D11).
 PUBLISHED_BASES = (
     ('2.0.18', 'gameJarNoRecomp', '26.2-26.2.0.93', '67bbf24f850965e5943a1bfe0295ecb701d4465b'),
+    ('2.0.31', 'gameJarNoRecomp', '26.3-26.3.0.118', 'aa66fc45fd35a5b4c7fef41a47c308b423b3856b'),
 )
 
 

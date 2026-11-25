@@ -48,8 +48,8 @@ NATIVE = Path(os.environ.get('M57_NATIVE', KERNEL / 'build/native-controls/nativ
 # build-forge-refusal-fixtures.sh (compiled against stand-ins for MinecraftForge; entry-for-entry the jar the real
 # carrier gave, so native MinecraftForge runs the same bytes it always ran).
 JARS = {'forge': 'forge-refused/neobricbreathforge.jar', 'neo': 'neobricbreathneo.jar'}
-NATIVE_VERSIONS = {'forge': ('net/minecraftforge/forge', '26.2-65.0.1'), 'neo': ('net/neoforged/neoforge', '26.2.0.93')}
-FABRIC_LAUNCHER = 'fabric-server-mc26.2-loader0.19.5-launcher1.1.2.jar'
+NATIVE_VERSIONS = {'forge': ('net/minecraftforge/forge', '26.3-66.1.9'), 'neo': ('net/neoforged/neoforge', '26.3.0.118')}
+FABRIC_LAUNCHER = 'fabric-server-mc26.3-loader0.20.1-launcher1.1.2.jar'
 # The server.properties every arm runs with (gate-m57.sh writes the same lines; the port is the caller's).
 PROPERTIES = ['level-seed=neobrickernel', 'level-name=world', 'level-type=minecraft:flat', 'generate-structures=false',
               'max-tick-time=-1', 'pause-when-empty-seconds=0', 'online-mode=false', 'spawn-animals=false',

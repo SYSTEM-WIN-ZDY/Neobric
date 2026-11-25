@@ -62,7 +62,7 @@ public final class InstallerWindowInputTest {
 		// A supplied set it refuses on content, so nothing is downloaded: the refusal names the files inside the
 		// unquoted folder, which is the proof the quotes were dropped before the installer looked.
 		Path wrong = Files.createDirectories(work.resolve("wrong set"));
-		for (String name : List.of("patched-mc-neoforge-26.2.jar", "neoforge-runtime.jar")) {
+		for (String name : List.of("patched-mc-neoforge-26.3.jar", "neoforge-runtime.jar")) {
 			try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(wrong.resolve(name)))) {
 				out.putNextEntry(new ZipEntry("com/google/gson/Gson.class"));
 				out.closeEntry();
@@ -83,14 +83,14 @@ public final class InstallerWindowInputTest {
 		try {
 			Path mods = work.resolve("mods");
 			System.setProperty("neobric.dialogLanguage", "en");
-			String en = InstallerText.modsFolder(mods, "26.2-neobric");
-			require(en.startsWith("Fabric and NeoForge mods go in " + mods) && en.contains("versions/26.2-neobric/mods")
+			String en = InstallerText.modsFolder(mods, "26.3-neobric");
+			require(en.startsWith("Fabric and NeoForge mods go in " + mods) && en.contains("versions/26.3-neobric/mods")
 					&& en.contains("Neobric no longer loads MinecraftForge mods"), "English mods-folder line: " + en);
 			require(InstallerText.title().equals("Neobric — Fabric and NeoForge mods in one game"),
 					"English title: " + InstallerText.title());
 			System.setProperty("neobric.dialogLanguage", "zh_CN");
-			String zh = InstallerText.modsFolder(mods, "26.2-neobric");
-			require(zh.startsWith("Fabric 和 NeoForge 的 mod 都放进 " + mods) && zh.contains("versions/26.2-neobric/mods")
+			String zh = InstallerText.modsFolder(mods, "26.3-neobric");
+			require(zh.startsWith("Fabric 和 NeoForge 的 mod 都放进 " + mods) && zh.contains("versions/26.3-neobric/mods")
 					&& zh.contains("Neobric 不再加载 MinecraftForge 版的 mod"), "Chinese mods-folder line: " + zh);
 			require(InstallerText.title().contains("Fabric 和 NeoForge"), "Chinese title: " + InstallerText.title());
 			for (String line : List.of(en, zh, InstallerText.title())) {
@@ -112,13 +112,13 @@ public final class InstallerWindowInputTest {
 			java.util.Locale.setDefault(java.util.Locale.SIMPLIFIED_CHINESE);
 			require(InstallerText.title().equals("Neobric —— 在同一个游戏里运行 Fabric 和 NeoForge mod"),
 					"zh_CN system locale, title: " + InstallerText.title());
-			require(InstallerText.modsFolder(mods, "26.2-neobric").startsWith("Fabric 和 NeoForge 的 mod 都放进 " + mods),
-					"zh_CN system locale, mods-folder line: " + InstallerText.modsFolder(mods, "26.2-neobric"));
+			require(InstallerText.modsFolder(mods, "26.3-neobric").startsWith("Fabric 和 NeoForge 的 mod 都放进 " + mods),
+					"zh_CN system locale, mods-folder line: " + InstallerText.modsFolder(mods, "26.3-neobric"));
 			java.util.Locale.setDefault(java.util.Locale.ENGLISH);
 			require(InstallerText.title().equals("Neobric — Fabric and NeoForge mods in one game"),
 					"English system locale, title: " + InstallerText.title());
-			require(InstallerText.modsFolder(mods, "26.2-neobric").startsWith("Fabric and NeoForge mods go in " + mods),
-					"English system locale, mods-folder line: " + InstallerText.modsFolder(mods, "26.2-neobric"));
+			require(InstallerText.modsFolder(mods, "26.3-neobric").startsWith("Fabric and NeoForge mods go in " + mods),
+					"English system locale, mods-folder line: " + InstallerText.modsFolder(mods, "26.3-neobric"));
 		} finally {
 			java.util.Locale.setDefault(locale);
 			if (previous == null) System.clearProperty("neobric.dialogLanguage");
