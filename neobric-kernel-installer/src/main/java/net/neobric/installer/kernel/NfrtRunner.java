@@ -53,7 +53,8 @@ import java.util.function.Consumer;
  */
 final class NfrtRunner {
 
-	private static final String NEOFORGED_MVN = "https://maven.neoforged.net/releases";
+	// NeoForge's CDN mirrors this Maven; the Maven itself is often unreachable from mainland networks.
+	private static final String NEOFORGED_MVN = "https://neoforged.forgecdn.net/releases";
 
 	/** NFRT asks for about 200 MB on a cold cache and forks nothing heavy on this path. */
 	private static final String HEAP = "-Xmx3g";
