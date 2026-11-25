@@ -404,14 +404,6 @@ public final class UncalledValueRelay {
 		}
 	}
 
-	/**
-	 * Whether the native game asks {@code contract}'s method of an instance of {@code type}: the method the census names as a
-	 * native caller is what {@code type} runs — the first class declaring its name and descriptor is that caller's class, or
-	 * declares an override whose body calls its parent's (read from the class's own bytes) and its parent's is.
-	 */
-	static boolean nativelyAsked(Class<?> type, Contract contract) {
-		return nativeCaller(type, contract) != null;
-	}
 
 	/** The census's native caller {@code type} runs (see {@link #nativelyAsked}); null when none. */
 	static String nativeCaller(Class<?> type, Contract contract) {

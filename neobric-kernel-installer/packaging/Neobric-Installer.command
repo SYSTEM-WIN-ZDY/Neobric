@@ -3,18 +3,18 @@
 #
 # Finder runs this from an arbitrary working directory, so resolve our own folder and launch the installer
 # jar sitting next to it. The jar is matched by pattern, not by a fixed name, because the released asset
-# carries its version (forbric-kernel-installer-0.1.0.jar).
+# carries its version (neobric-kernel-installer-0.1.0.jar).
 #
 # A Minecraft player often has no system-wide JDK -- the only runtime on the machine is the one their
 # launcher downloaded under the .minecraft folder -- so look there as well as on PATH.
 DIR="$(cd "$(dirname "$0")" && pwd)"
 
 JAR=""
-for candidate in "$DIR"/forbric-kernel-installer*.jar; do
+for candidate in "$DIR"/neobric-kernel-installer*.jar; do
 	[ -f "$candidate" ] && JAR="$candidate"
 done
 if [ -z "$JAR" ]; then
-	echo "Could not find forbric-kernel-installer*.jar next to this script." >&2
+	echo "Could not find neobric-kernel-installer*.jar next to this script." >&2
 	echo "Keep the two files in the same folder." >&2
 	printf 'Press Return to close. '
 	read -r _ 2>/dev/null
