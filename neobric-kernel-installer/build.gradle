@@ -162,7 +162,9 @@ tasks.register('bundleNeobric') {
 		// its own directory (bundleLinkCheck) for the same reason.
 		def outDir = genResources.get().asFile
 		outDir.deleteDir()
-		def libsRoot = new File(outDir, 'neobric/libs')
+		// One payload only: maven/<path> is also what the Forge-format manifest (and devL's analyse step)
+		// reads. Duplicating it under neobric/libs/ doubled the installer download for no benefit.
+		def libsRoot = new File(outDir, 'maven')
 		libsRoot.mkdirs()
 
 		def entries = []
@@ -173,7 +175,7 @@ tasks.register('bundleNeobric') {
 			def dest = new File(libsRoot, rel)
 			dest.parentFile.mkdirs()
 			dest.bytes = src.bytes
-			entries << [coordinate: coordinate, resource: "/neobric/libs/${rel}", path: rel,
+			entries << [coordinate: coordinate, resource: "/maven/${rel}", path: rel,
 			            sha1: java.security.MessageDigest.getInstance('SHA-1').digest(src.bytes).encodeHex().toString(),
 			            size: src.length()]
 		}
@@ -275,13 +277,10 @@ tasks.register('bundleForgeManifest') {
 
 		def libraries = []
 		def manifest = new groovy.json.JsonSlurper().parse(manifestFile)
+		// bundleNeobric already staged these jars at maven/<path>; copying them again would double the jar.
 		manifest.libraries.each { lib ->
 			libraries << artifactEntry(lib.coordinate as String, lib.path as String, null, lib.sha1 as String,
 					(lib.size ?: 0) as long)
-			def src = new File(genResources.get().asFile, (lib.resource as String).substring(1))
-			def dest = new File(outDir, 'maven/' + lib.path)
-			dest.parentFile.mkdirs()
-			dest.bytes = src.bytes
 		}
 
 		// The jars the kernel opens the game with. Built from upstream distributions and published as release
