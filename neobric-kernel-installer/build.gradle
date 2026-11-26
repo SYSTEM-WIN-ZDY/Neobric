@@ -249,8 +249,8 @@ tasks.register('bundleForgeManifest') {
 	doLast {
 		def versionInfo = new groovy.json.JsonSlurper().parse(file('../version.json'))
 		def mc = versionInfo.minecraft as String
-		def installerUrl = versionInfo.assets[versionInfo.installer] as String
-		def releaseBase = installerUrl.substring(0, installerUrl.lastIndexOf('/') + 1)
+		// Each Minecraft version has one release holding every loader version; its assets carry a loader-version
+		// prefix. The manifest names the exact asset URLs, so don't reconstruct them from a release base.
 
 		def matcher = file('src/main/java/net/neobric/installer/kernel/Pins.java').text =~ /NEOFORGE\s*=\s*"([^"]+)"/
 		if (!matcher.find()) throw new GradleException('no NEOFORGE pin in Pins.java')
@@ -297,7 +297,9 @@ tasks.register('bundleForgeManifest') {
 			def path = coordinatePath(a.coordinate as String)
 			def digest = digests[a.asset]
 			if (digest == null) throw new GradleException("no sha1/size pinned for ${a.asset} in game-artifacts.json")
-			libraries << artifactEntry(a.coordinate as String, path, releaseBase + a.asset,
+			def assetUrl = versionInfo.assets[a.asset] as String
+			if (!assetUrl) throw new GradleException("version.json has no asset URL for ${a.asset}")
+			libraries << artifactEntry(a.coordinate as String, path, assetUrl,
 					digest.sha1 as String, (digest.size ?: 0) as long)
 			game << a.flag
 			game << "\${library_directory}/${path}"
@@ -322,7 +324,7 @@ tasks.register('bundleForgeManifest') {
 		// devL's analyse step reads version.json too. An identical copy only repeats library entries there
 		// (deduplicated by target path); the final version JSON comes from install_profile.json itself.
 		new File(outDir, 'version.json').text = written
-		println "bundleForgeManifest -> ${libraries.size()} libraries, ${gameArtifacts.size()} game artifacts from ${releaseBase}"
+		println "bundleForgeManifest -> ${libraries.size()} libraries, ${gameArtifacts.size()} game artifacts from version.json assets"
 	}
 }
 
