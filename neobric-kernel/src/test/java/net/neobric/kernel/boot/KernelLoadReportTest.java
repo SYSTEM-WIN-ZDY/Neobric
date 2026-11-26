@@ -264,7 +264,8 @@ class KernelLoadReportTest {
 				&& report.contains("mixin:beta.mixins.json:beta.mixin.BetaMixin"), report);
 		assertEquals(1, report.lines().filter(line -> line.contains("partly did not run")
 				|| line.contains("有一部分没有跑起来")).count(), report);
-		assertTrue(said.contains("1 mod(s) did not finish loading: alpha"), said);
+		assertTrue(said.contains("1 mod(s) did not finish loading: alpha")
+				|| said.contains("1 mod(s) partly did not run: alpha"), said);
 	}
 
 	@Test

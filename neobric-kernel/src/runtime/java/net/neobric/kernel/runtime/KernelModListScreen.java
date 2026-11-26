@@ -23,6 +23,7 @@ import java.util.Locale;
 import net.neobric.api.CompatibilityFinding;
 import net.neobric.api.CompatibilityFindings;
 import net.neobric.api.Ecosystem;
+import net.neobric.api.FailureReason;
 import net.neobric.api.ModCatalog;
 import net.neobric.kernel.ui.ModListRows;
 import net.minecraft.client.Minecraft;
@@ -76,6 +77,9 @@ public final class KernelModListScreen extends Screen {
 	private static final int INDENT = 10;
 	private static final int SEARCH_Y = 32;
 	private static final int LIST_TOP = 54;
+	/** The bottom strip the Config/Done buttons live in. Detail text must NEVER be drawn into it. */
+	private static final int BOTTOM_BAR = 34;
+	private static final int LINE_H = 12;
 
 	private final Screen parent;
 	/** Every row, worked out once per {@link #init}: deciding which carried mods have a config asks every one of them. */
@@ -135,10 +139,17 @@ public final class KernelModListScreen extends Screen {
 		this.list.setX(0);
 		addRenderableWidget(this.list);
 
+		// Fixed 100/200 px buttons overlap once the GUI is narrow (scale up on a phone). Size them by text and
+		// keep a real gap between the centred Done and the right-hand Config.
+		int buttonY = this.height - 26;
+		int configW = Math.max(70, this.font.width("Config") + 20);
+		int doneW = Math.min(200, Math.max(80, this.width / 2));
+		int doneX = this.width / 2 - doneW / 2;
+		int configX = Math.min(this.width - 6 - configW, Math.max(this.width - 10 - configW, doneX + doneW + 6));
 		this.config = addRenderableWidget(Button.builder(Component.literal("Config"), b -> openConfig())
-				.bounds(this.width - 110, this.height - 26, 100, 20).build());
+				.bounds(configX, buttonY, configW, 20).build());
 		addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())
-				.bounds(this.width / 2 - 100, this.height - 26, 200, 20).build());
+				.bounds(doneX, buttonY, doneW, 20).build());
 
 		this.planned = KernelModConfigScreens.rows();
 		rebuild(this.search.getValue());
@@ -188,106 +199,116 @@ public final class KernelModListScreen extends Screen {
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 		super.extractRenderState(g, mouseX, mouseY, partialTick);
 		framesDrawn++;
-		g.text(this.font, this.title.copy().append(Component.literal(" (" + ModCatalog.all().size() + ")")),
-				PAD, 8, BRIGHT);
-		g.text(this.font, Component.literal(summary()), PAD, 20, DIM);
+		g.text(this.font, trim(this.title.copy().append(Component.literal(" (" + ModCatalog.all().size() + ")")).getString(),
+				this.width - PAD * 2), PAD, 8, BRIGHT);
+		g.text(this.font, Component.literal(trim(summary(), this.width - PAD * 2)), PAD, 20, DIM);
 		ModListRows.Row selected = this.list == null || this.list.getSelected() == null
 				? null : this.list.getSelected().row;
 		if (selected != null && selected.entry() == null) group(g, selected);
 		else if (selected != null) detail(g, selected);
 	}
 
+	/** Ellipsis width comes from the font, and a too-narrow column yields an empty string instead of a negative width. */
+	private String trim(String text, int width) {
+		if (width <= 0) return "";
+		int ellipsis = this.font.width("…");
+		if (width <= ellipsis) return "";
+		if (this.font.width(text) <= width) return text;
+		return this.font.plainSubstrByWidth(text, width - ellipsis) + "…";
+	}
+
+	private int detailTop() {
+		return LIST_TOP - 8;
+	}
+
+	private int detailBottom() {
+		return this.height - BOTTOM_BAR - 6;
+	}
+
+	/**
+	 * One bounded line. Detail text is drawn AFTER the widgets, so a line below {@link #detailBottom()} would sit on
+	 * top of Config/Done -- exactly the bug a long description used to cause. Every draw goes through these two
+	 * helpers now; neither ever crosses the button strip.
+	 */
+	private int line(GuiGraphicsExtractor g, String text, int x, int y, int colour) {
+		int bottom = detailBottom();
+		if (y >= bottom) return bottom + 1;
+		g.text(this.font, Component.literal(trim(text, Math.max(20, this.width - x - 10))), x, y, colour);
+		return y + LINE_H;
+	}
+
+	private int wrapped(GuiGraphicsExtractor g, String text, int x, int y, int wrap, int colour) {
+		int bottom = detailBottom();
+		if (y >= bottom) return bottom + 1;
+		FormattedText formatted = FormattedText.of(text);
+		int lines = Math.max(1, this.font.split(formatted, wrap).size());
+		if (y + LINE_H * lines > bottom) {
+			g.text(this.font, Component.literal("... see .neobric-kernel/load-report.txt"),
+					x, Math.max(y, bottom - LINE_H), DIM);
+			return bottom + 1;
+		}
+		g.textWithWordWrap(this.font, formatted, x, y, wrap, colour);
+		return y + LINE_H * lines;
+	}
+
 	/** The pane for a heading a carried mod named as its parent: what it is called, what it says, what is under it. */
 	private void group(GuiGraphicsExtractor g, ModListRows.Row r) {
 		int x = this.list.getWidth() + 12;
 		int wrap = Math.max(80, this.width - x - 10);
-		int y = LIST_TOP - 8;
-		g.text(this.font, Component.literal(r.name()), x, y, BRIGHT);
-		y += 14;
-		FormattedText what = FormattedText.of("Mods other mods carry inside themselves list themselves under this name; "
-				+ "it is not a mod of its own.");
-		g.textWithWordWrap(this.font, what, x, y, wrap, DIM);
-		y += 12 * this.font.split(what, wrap).size() + 6;
-		if (!r.description().isEmpty()) {
-			g.textWithWordWrap(this.font, FormattedText.of(r.description()), x, y, wrap, BRIGHT);
-		}
+		int y = detailTop();
+		y = line(g, r.name(), x, y, BRIGHT);
+		y = wrapped(g, "Mods other mods carry inside themselves list themselves under this name; "
+				+ "it is not a mod of its own.", x, y, wrap, DIM);
+		if (!r.description().isEmpty()) wrapped(g, r.description(), x, y, wrap, BRIGHT);
 	}
 
-	/** The right-hand pane. Word-wrapped so a long description does not run off the edge of the screen. */
+	/** The right-hand pane. Every line is bounded above the buttons, and reasons are named by category. */
 	private void detail(GuiGraphicsExtractor g, ModListRows.Row r) {
 		ModCatalog.Entry e = r.entry();
 		int x = this.list.getWidth() + 12;
 		int wrap = Math.max(80, this.width - x - 10);
 		// Below the header band, not level with it: the counts line is as wide as it needs to be and runs past
 		// the list column, and the first measurement of this screen had it drawn straight through the mod's name.
-		int y = LIST_TOP - 8;
-		g.text(this.font, Component.literal(e.name()), x, y, BRIGHT);
-		y += 12;
-		g.text(this.font, Component.literal(e.modId() + (e.version().isEmpty() ? "" : "  " + e.version())),
-				x, y, DIM);
-		y += 12;
-		g.text(this.font, Component.literal(tagLabel(r)), x, y, tagColour(r));
-		y += 14;
-		// Where a row that is no jar in mods/ comes from, said once here rather than left for the player to wonder why
-		// a mod they never installed is in the list.
+		int y = detailTop();
+		y = line(g, e.name(), x, y, BRIGHT);
+		y = line(g, e.modId() + (e.version().isEmpty() ? "" : "  " + e.version()), x, y, DIM);
+		y = line(g, tagLabel(r), x, y, tagColour(r));
 		String origin = origin(r, this.selectedHasConfig);
-		if (!origin.isEmpty()) {
-			g.textWithWordWrap(this.font, FormattedText.of(origin), x, y, wrap, DIM);
-			y += 12 * this.font.split(FormattedText.of(origin), wrap).size() + 2;
-		}
+		if (!origin.isEmpty()) y = wrapped(g, origin, x, y, wrap, DIM);
 		if (e.status() != ModCatalog.Status.OK) {
-			// The wording is the careful part. A withdrawn mod's classes are loaded and its mixins applied, so
-			// "not running" would be untrue and would send someone to reinstall what is already there.
+			// A withdrawn mod's classes are loaded and its mixins applied, so "not running" would be untrue.
 			String what = e.status() == ModCatalog.Status.FAILED
 					? "This mod did not finish loading"
 					: "Part of this mod did not run";
 			String detail = e.statusDetail().isEmpty() ? "" : " \u2014 " + e.statusDetail();
-			g.textWithWordWrap(this.font, FormattedText.of(what + detail), x, y, wrap, BROKEN);
-			y += 12 * (1 + this.font.split(FormattedText.of(what + detail), wrap).size());
-			g.text(this.font, Component.literal("see .neobric-kernel/load-report.txt"), x, y, DIM);
-			y += 14;
+			y = wrapped(g, what + detail, x, y, wrap, BROKEN);
+			// Why: the same findings the prompt and load-report.txt use, with a reason category and evidence kept
+			// in the report for the long tail.
+			List<CompatibilityFinding> reasons = CompatibilityFindings.all().stream()
+					.filter(f -> f.modId().equals(e.modId())).limit(3).toList();
+			for (CompatibilityFinding f : reasons) {
+				y = wrapped(g, "[" + FailureReason.of(f).label(false) + "] " + f.detail(), x, y, wrap, BROKEN);
+			}
+			y = line(g, "see .neobric-kernel/load-report.txt", x, y, DIM);
 		}
-		// Suspicions about this mod, dimmed and said to be unconfirmed: they change no status, and a player
-		// troubleshooting the mod should still be able to see what was noticed. The rest are pointed at the machine
-		// report, which always lists them all -- load-report.txt exists only when something failed, and a boot
-		// whose only findings are suspicions writes none.
 		List<CompatibilityFinding> notes = CompatibilityFindings.suspected().stream()
 				.filter(f -> f.modId().equals(e.modId())).toList();
 		for (int i = 0; i < Math.min(notes.size(), SUSPECTED_NOTES); i++) {
 			CompatibilityFinding f = notes.get(i);
-			String note = "possibly (not confirmed): " + f.feature() + " \u2014 " + f.detail();
-			g.textWithWordWrap(this.font, FormattedText.of(note), x, y, wrap, DIM);
-			y += 12 * this.font.split(FormattedText.of(note), wrap).size() + 2;
+			y = wrapped(g, "possibly (not confirmed): " + f.feature() + " \u2014 " + f.detail(),
+					x, y, wrap, DIM);
 		}
 		if (notes.size() > SUSPECTED_NOTES) {
-			g.text(this.font, Component.literal("and " + (notes.size() - SUSPECTED_NOTES)
-					+ " more in .neobric-kernel/compatibility-report.json"), x, y, DIM);
-			y += 12;
+			y = line(g, "and " + (notes.size() - SUSPECTED_NOTES)
+					+ " more in .neobric-kernel/compatibility-report.json", x, y, DIM);
 		}
-		if (!notes.isEmpty()) y += 4;
-		if (!e.authors().isEmpty()) {
-			g.text(this.font, Component.literal("by " + String.join(", ", e.authors())), x, y, DIM);
-			y += 12;
-		}
-		if (!e.jar().isEmpty()) {
-			g.text(this.font, Component.literal(e.jar()), x, y, DIM);
-			y += 14;
-		}
-		if (!e.description().isEmpty()) {
-			g.textWithWordWrap(this.font, FormattedText.of(e.description()), x, y, wrap, BRIGHT);
-			y += 12 * (1 + this.font.split(FormattedText.of(e.description()), wrap).size());
-		}
-		// What this jar carries inside itself. Not rows of their own -- they are not what anyone installed -- unless
-		// they have settings of their own, which a row is the only way to; but a player looking for "why is Kotlin
-		// here" should find the answer on the mod that brought it, not have it missing from the screen entirely.
+		if (!e.authors().isEmpty()) y = line(g, "by " + String.join(", ", e.authors()), x, y, DIM);
+		if (!e.jar().isEmpty()) y = line(g, e.jar(), x, y, DIM);
+		if (!e.description().isEmpty()) y = wrapped(g, e.description(), x, y, wrap, BRIGHT);
 		int bundled = ModCatalog.bundledBy(e.modId()).size();
-		if (bundled > 0) {
-			g.text(this.font, Component.literal("bundles " + bundled + " jar(s)"), x, y + 4, DIM);
-		}
-		// Said on the screen rather than left to be discovered: a double click that does something is only a
-		// shortcut if someone knows it is there.
-		if (this.config != null && this.config.visible) {
-			g.text(this.font, Component.literal("double-click to configure"), x, this.height - 44, DIM);
+		if (bundled > 0) y = line(g, "bundles " + bundled + " jar(s)", x, y, DIM);
+		if (this.config != null && this.config.visible && y < detailBottom()) {
+			line(g, "double-click to configure", x, detailBottom() - LINE_H, DIM);
 		}
 	}
 
@@ -454,9 +475,7 @@ public final class KernelModListScreen extends Screen {
 
 		/** Names are arbitrary user data and the column is narrow; an ellipsis beats drawing over the next pane. */
 		private String trim(String text, int width) {
-			if (KernelModListScreen.this.font.width(text) <= width) return text;
-			String cut = KernelModListScreen.this.font.plainSubstrByWidth(text, width - 6);
-			return cut + "…";
+			return KernelModListScreen.this.trim(text, width);
 		}
 
 		@Override
