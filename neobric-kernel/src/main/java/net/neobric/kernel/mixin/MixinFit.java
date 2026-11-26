@@ -1010,6 +1010,10 @@ public final class MixinFit {
 	 */
 	static String refusedBinding(ClassNode mixin, MethodNode handler, AnnotationNode injector, String selector, ClassNode target) {
 		if (!asksHandlerFit() || !INJECT_DESC.equals(injector.desc) || target.methods == null) return null;
+		// A re-typed or appended parameter the handler never reads is given the bound method's shape by the adapter
+		// before Mixin reads it; it is not a refusal for the driver to prune. The adapter's proof is strict, so a
+		// handler it cannot hand over still reaches the refusal and the existing answer below.
+		if (MixinRefusedBindingAdapter.destination(handler, target) != null) return null;
 		MethodNode bound = boundByName(target, selector);
 		if (bound == null || handlerFits(handler, bound.desc) || surrogateBinds(mixin, handler, bound.desc)) return null;
 		String name = bound.name;

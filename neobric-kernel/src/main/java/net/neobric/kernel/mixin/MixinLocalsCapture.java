@@ -17,11 +17,14 @@
 package net.neobric.kernel.mixin;
 
 import java.util.List;
+import java.util.function.BiFunction;
+import java.util.function.Function;
 
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodNode;
 
+import net.neobric.api.Ecosystem;
 import net.neobric.kernel.util.NeobricLog;
 
 /**
@@ -107,6 +110,86 @@ public final class MixinLocalsCapture {
 					+ "class for every mod", mixinName.replace('/', '.'), handler, before == null ? "(allow dropped)" : before);
 		}
 		return softened;
+	}
+
+	/** {@code -Dneobric.localsUnbindableFailSoft=off}: a locals capture that cannot be mapped keeps its own count. */
+	public static final String UNBINDABLE_PROPERTY = "neobric.localsUnbindableFailSoft";
+
+	/**
+	 * Lowers the count of a locals capture the bodies prove cannot bind: the point still exists in both the class the
+	 * mod was compiled against and the merged base, but one of the values it captures has no counterpart in the base's
+	 * local variable table. {@link MixinCapturedLocals} has already had its chance to map every captured value to a slot
+	 * (it removes the {@code locals} attribute when it succeeds), so whatever still carries {@code CAPTURE_*} here is one
+	 * Mixin will skip with a warning. Without this, an author's {@code require} on that one injector makes Mixin throw an
+	 * {@code InjectionError} and abandon the whole target class — every other mod on it loses its injections. The count is
+	 * recorded before it is lowered ({@link FinalMixinApplications}), and the final-class check still reports the miss on
+	 * this mod, so this is the same safe degradation the kernel gives any other injector whose target is gone.
+	 *
+	 * <p>Nothing is softened when there is no native reference to compare against, when the selector binds several
+	 * methods, or when the injection point itself is gone (those are ordinary misses, judged by the verdict). A handler
+	 * whose {@code @Local}s were rewritten into working slots no longer carries {@code CAPTURE_*} and is left alone.
+	 */
+	public static int softenUnbindable(ClassNode mixin, Function<String, ClassNode> targets,
+			BiFunction<Ecosystem, String, ClassNode> references) {
+		if ("off".equalsIgnoreCase(System.getProperty(UNBINDABLE_PROPERTY, "on")) || mixin == null || mixin.methods == null
+				|| targets == null || references == null) return 0;
+		Ecosystem ecosystem = MixinStubRebind.ecosystemOf(mixin.name);
+		List<String> owners = MixinFit.mixinTargets(mixin);
+		if (ecosystem == null || owners.size() != 1) return 0;
+		String owner = owners.getFirst();
+		ClassNode original = references.apply(ecosystem, owner), merged = null;
+		if (original == null) return 0;
+		int softened = 0;
+		for (MethodNode handler : mixin.methods) {
+			AnnotationNode injector = injectorWithCapture(handler);
+			if (injector == null) continue;
+			List<AnnotationNode> points = MixinFit.atNodes(injector);
+			if (points.size() != 1) continue;
+			if (merged == null) merged = targets.apply(owner);
+			if (merged == null) break;
+			MethodNode before = MixinTargetSelectors.one(handler, original), after = MixinTargetSelectors.one(handler, merged);
+			if (before == null || after == null || !before.name.equals(after.name) || !before.desc.equals(after.desc)) continue;
+			if (MixinCallbackProofs.points(before, points.getFirst()).size() != 1
+					|| MixinCallbackProofs.points(after, points.getFirst()).size() != 1) continue;
+			if (MixinCapturedLocals.convert(handler, points.getFirst(), original, before, merged, after) != null) continue;
+			softened += lowerRequire(injector, mixin.name, handler.name);
+		}
+		return softened;
+	}
+
+	private static AnnotationNode injectorWithCapture(MethodNode handler) {
+		List<AnnotationNode> annotations = handler.visibleAnnotations == null ? handler.invisibleAnnotations
+				: handler.visibleAnnotations;
+		if (annotations == null) return null;
+		for (AnnotationNode injector : annotations) {
+			if (!INJECT_DESC.equals(injector.desc) || injector.values == null) continue;
+			for (int i = 0; i + 1 < injector.values.size(); i += 2) {
+				if ("locals".equals(injector.values.get(i))
+						&& injector.values.get(i + 1) instanceof String[] e && e.length == 2
+						&& LOCAL_CAPTURE_DESC.equals(e[0]) && e[1].startsWith("CAPTURE_")) return injector;
+			}
+		}
+		return null;
+	}
+
+	private static int lowerRequire(AnnotationNode injector, String mixin, String handler) {
+		Object written = "defaultRequire";
+		for (int i = 0; i + 1 < injector.values.size(); i += 2) {
+			if (!"require".equals(injector.values.get(i))) continue;
+			if (injector.values.get(i + 1) instanceof Number n) written = n;
+			injector.values.set(i + 1, Integer.valueOf(0));
+			NeobricLog.info("[Neobric/Mixin] %s.%s: require %s → 0 — its locals capture cannot be mapped to the current "
+					+ "body's variable table; this one injector goes unattached with Mixin's warning instead of Mixin "
+					+ "abandoning the target class for every mod", mixin.replace('/', '.'), handler, written);
+			return 1;
+		}
+		// No explicit count: the config's defaultRequire would apply, so say 0 here instead.
+		injector.values.add("require");
+		injector.values.add(Integer.valueOf(0));
+		NeobricLog.info("[Neobric/Mixin] %s.%s: %s → require 0 — its locals capture cannot be mapped to the current "
+				+ "body's variable table; this one injector goes unattached with Mixin's warning instead of Mixin "
+				+ "abandoning the target class for every mod", mixin.replace('/', '.'), handler, written);
+		return 1;
 	}
 
 	/** Softens every FAIL_HARD locals capture on {@code mixin}'s injectors; returns how many. */
