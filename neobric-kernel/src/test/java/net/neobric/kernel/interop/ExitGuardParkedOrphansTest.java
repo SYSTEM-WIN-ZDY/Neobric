@@ -146,6 +146,19 @@ class ExitGuardParkedOrphansTest {
 		}
 	}
 
+	@Test void aNativeThreadWithNoJavaFramesIsEndedAtTheDeadline() throws Exception {
+		// Pojav-style clients leave RUNNABLE threads with no Java frames behind at exit (EGL/SDL bridges).
+		Thread nativeLike = new Thread(() -> { }, "Thread-3") {
+			@Override public Thread.State getState() { return Thread.State.RUNNABLE; }
+			@Override public StackTraceElement[] getStackTrace() { return new StackTraceElement[0]; }
+		};
+		AtomicInteger exits = new AtomicInteger();
+		var outcome = ClientShutdown.runExitGuard(getClass().getClassLoader(), endedThread(),
+				() -> List.of(nativeLike), 300, 20, exits::incrementAndGet);
+		assertEquals(ClientShutdown.GuardOutcome.ENDED_PARKED_ORPHANS, outcome);
+		assertEquals(1, exits.get(), "an unreachable native thread must not cost a watchdog crash");
+	}
+
 	@Test void aRunningThreadIsNeverEndedAndTheGuardGivesUpAtTheDeadline() throws Exception {
 		AtomicBoolean work = new AtomicBoolean(true);
 		Thread busy = new Thread(() -> { while (work.get()) Thread.onSpinWait(); }, "busy-writer");
