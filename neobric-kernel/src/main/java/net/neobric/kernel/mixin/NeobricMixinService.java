@@ -392,6 +392,10 @@ public final class NeobricMixinService
 		// …and a locals capture reads, as @Locals, the native locals where the current body keeps them (before the points are
 		// renumbered below: it reads the point as the native body counts it).
 		MixinCapturedLocals.adapt(node, this::mergedBaseGameCode);
+		// …and a locals capture that walk could not prove is made fail-soft at the injector level: the point is still in
+		// both bodies, but one captured value has no counterpart in the base's variable table. Before the general
+		// FAILHARD → FAILSOFT switch, which reads the value this leaves behind.
+		MixinLocalsCapture.softenUnbindable(node, this::mergedBaseNodeWithCode, NativeGameReferences::reference);
 		// …and an ordinal counted on a vanilla call the carrier makes fewer times names the occurrence it kept.
 		ThinnedCallOrdinals.adapt(node, this::mergedBaseNodeWithCode);
 		// …and an unnumbered call point counts only the native occurrences where the carrier added more of that call.
@@ -450,6 +454,10 @@ public final class NeobricMixinService
 		// so it still receives the values it asked for rather than failing the whole mixin class — on the census of
 		// lambdas whose captures a carrier patch reordered (wover-events' WorldLoader hook).
 		MixinHandlerShim.adapt(node, this::mergedBaseNode);
+		// …and a name-only handler whose only problem is a parameter the carrier re-typed or appended, which the handler
+		// never reads, takes the bound method's shape instead of being refused ("Invalid descriptor") and pruned. Before
+		// the pin: the pin spells the descriptor it settled on, and this rule reads the one Mixin would bind.
+		MixinRefusedBindingAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		InsertedLambdaArgumentShim.adapt(node, this::mergedBaseNodeWithCode);
 		// …and a name-only @Inject selector that Mixin would bind to the other ecosystem's overload, declared first,
 		// is pinned to the one overload its handler fits, instead of failing the whole mixin class on the first one;
