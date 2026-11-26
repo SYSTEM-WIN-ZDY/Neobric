@@ -5,10 +5,10 @@
   "loader": "Neobric",
   "installer": "kernel-installer.jar",
   "assets": {
-    "kernel-installer.jar": "https://codeberg.org/SYSTEM-WIN-ZDY/Neobric/releases/download/v0.3.1-26.2/kernel-installer.jar",
-    "patched-mc-neoforge-26.2.jar": "https://codeberg.org/SYSTEM-WIN-ZDY/Neobric/releases/download/v0.3.1-26.2/patched-mc-neoforge-26.2.jar",
-    "neoforge-runtime.jar": "https://codeberg.org/SYSTEM-WIN-ZDY/Neobric/releases/download/v0.3.1-26.2/neoforge-runtime.jar",
-    "vanilla-reference-26.2.jar": "https://codeberg.org/SYSTEM-WIN-ZDY/Neobric/releases/download/v0.3.1-26.2/vanilla-reference-26.2.jar"
+    "kernel-installer.jar": "https://codeberg.org/SYSTEM-WIN-ZDY/Neobric/releases/download/mc-26.2/0.3.1-kernel-installer.jar",
+    "patched-mc-neoforge-26.2.jar": "https://codeberg.org/SYSTEM-WIN-ZDY/Neobric/releases/download/mc-26.2/0.3.1-patched-mc-neoforge-26.2.jar",
+    "neoforge-runtime.jar": "https://codeberg.org/SYSTEM-WIN-ZDY/Neobric/releases/download/mc-26.2/0.3.1-neoforge-runtime.jar",
+    "vanilla-reference-26.2.jar": "https://codeberg.org/SYSTEM-WIN-ZDY/Neobric/releases/download/mc-26.2/0.3.1-vanilla-reference-26.2.jar"
   },
   "install": {
     "loader": [],
