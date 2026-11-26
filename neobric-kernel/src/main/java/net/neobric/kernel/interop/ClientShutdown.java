@@ -253,13 +253,13 @@ public final class ClientShutdown {
 		}
 		List<Thread> alive = leaked.get();
 		if (alive.isEmpty()) return GuardOutcome.ALL_ENDED;
-		boolean onlyParked = alive.stream().allMatch(ClientShutdown::isParked);
+		boolean onlyInert = alive.stream().allMatch(t -> isInert(t, exiting));
 		NeobricLog.warn("[Neobric/Shutdown] %d non-daemon thread(s) still alive %d ms after the exit sweep — the JVM "
 				+ "cannot end until they do; %s:%s", alive.size(), deadlineMillis,
-				onlyParked && HALT_ON_ORPHAN_WORKERS ? "all are parked threads nothing can reach, exiting now"
+				onlyInert && HALT_ON_ORPHAN_WORKERS ? "all are threads nothing can reach, exiting now"
 						: "on a client vanilla's shutdown watchdog will crash it, a dedicated server just never exits",
 				describe(alive));
-		if (onlyParked && HALT_ON_ORPHAN_WORKERS) {
+		if (onlyInert && HALT_ON_ORPHAN_WORKERS) {
 			exit.run();
 			return GuardOutcome.ENDED_PARKED_ORPHANS;
 		}
@@ -278,6 +278,17 @@ public final class ClientShutdown {
 	static boolean isParked(Thread t) {
 		Thread.State state = t.getState();
 		return state == Thread.State.WAITING || state == Thread.State.TIMED_WAITING;
+	}
+
+	/**
+	 * Nothing in the JVM can reach this thread any more: parked, or a native/launcher thread that is RUNNABLE
+	 * with no Java frames at all once the side's own exiting thread has ended. Pojav-style clients create such
+	 * threads (EGL/SDL bridges); waiting for them only lets vanilla's shutdown watchdog file a crash report.
+	 * A RUNNABLE thread WITH Java frames is real work and must still be waited for.
+	 */
+	private static boolean isInert(Thread t, Thread exiting) {
+		if (isParked(t)) return true;
+		return t.getStackTrace().length == 0 && (exiting == null || !exiting.isAlive());
 	}
 
 	private static String describe(List<Thread> threads) {
