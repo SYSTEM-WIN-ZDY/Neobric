@@ -24,6 +24,8 @@ import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
+import net.neobric.api.CompatibilityFinding;
+import net.neobric.api.CompatibilityFindings;
 import net.neobric.kernel.util.Caught;
 import net.neobric.kernel.util.NeobricLog;
 
@@ -158,10 +160,18 @@ public final class EcosystemVersions {
 				if (have == null) continue; // not an ecosystem we claim to provide — not ours to judge
 				if (ForgeVersionRange.satisfies(dep.getVersionRange(), have)) continue;
 
-				NeobricLog.warn("[Neobric/Versions] %s requires %s %s but this instance provides %s (%s) — it is "
-						+ "being loaded anyway, and a genuine loader would have refused; expect it to fail on "
-						+ "whatever the newer version added", mod.getModId(), dep.getModId(),
-						dep.getVersionRange(), have, source);
+				String detail = mod.getModId() + " requires " + dep.getModId() + " " + dep.getVersionRange()
+						+ " but this instance provides " + have;
+				NeobricLog.warn("[Neobric/Versions] %s (%s) — it is being loaded anyway, and a genuine loader would "
+						+ "have refused; expect it to fail on whatever the newer version added", detail, source);
+				// A reason the Mods screen and load-report.txt can name. Not required: the kernel still loads the mod,
+				// so this must not change the Continue/Quit gate or a release gate.
+				CompatibilityFindings.record(new CompatibilityFinding(
+						"version:ecosystem:" + dep.getModId(), mod.getModId(),
+						"requires " + dep.getModId() + " " + dep.getVersionRange(), source,
+						CompatibilityFinding.Confidence.CONFIRMED, false, detail,
+						List.of("required=" + dep.getModId(), "range=" + dep.getVersionRange(),
+								"provided=" + have, "source=" + source)));
 			}
 		}
 	}

@@ -26,6 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import net.neobric.api.CompatibilityFinding;
 import net.neobric.api.CompatibilityFindings;
+import net.neobric.api.FailureReason;
 import net.neobric.api.ModCatalog;
 import net.neobric.kernel.util.Caught;
 import net.neobric.kernel.util.NeobricLog;
@@ -173,10 +174,14 @@ public final class KernelLoadReport {
 					NeobricLog.info("[Neobric/Load] %s — details in .neobric-kernel/%s", switchedOffLine(false, disabled), FILE);
 				}
 				if (!failures.isEmpty()) {
-					List<String> ids = new ArrayList<>();
-					for (ModCatalog.Entry e : failures) ids.add(e.modId());
-					NeobricLog.warn("[Neobric/Load] %d mod(s) did not finish loading: %s — details in .neobric-kernel/%s",
-							failures.size(), String.join(", ", ids), FILE);
+					List<String> lines = new ArrayList<>();
+					for (ModCatalog.Entry e : failures) lines.add(failureLine(e));
+					// DEGRADED mods only partly ran; calling them "did not finish loading" contradicted the
+					// text report and hid the one useful piece of information: why they stopped.
+					boolean partly = failures.stream().anyMatch(e -> e.status() != ModCatalog.Status.FAILED);
+					NeobricLog.warn("[Neobric/Load] %d mod(s) %s: %s — details in .neobric-kernel/%s",
+							failures.size(), partly ? "partly did not run" : "did not finish loading",
+							String.join("; ", lines), FILE);
 				}
 				if (!unattributed.isEmpty()) {
 					List<String> keys = new ArrayList<>();
@@ -312,6 +317,15 @@ public final class KernelLoadReport {
 			sb.append("    ").append(what);
 			if (!e.statusDetail().isEmpty()) sb.append(" — ").append(e.statusDetail());
 			sb.append('\n');
+			// Why: the same findings the in-game prompt uses, with the raw evidence a bug report needs.
+			List<CompatibilityFinding> reasons = CompatibilityFindings.all().stream()
+					.filter(f -> f.modId().equals(e.modId())).limit(3).toList();
+			for (CompatibilityFinding f : reasons) {
+				sb.append("    [").append(FailureReason.of(f).label(zh)).append("] ").append(f.detail()).append('\n');
+				for (String evidence : f.evidence().stream().limit(3).toList()) {
+					sb.append("      ").append(evidence).append('\n');
+				}
+			}
 			// Who else declared they need this one. When the entry above is a library -- and in this project's
 			// history most of them are -- the player is not looking at the library, they are looking at the mods
 			// that quietly stopped doing anything, and nothing named those anywhere.
@@ -436,6 +450,24 @@ public final class KernelLoadReport {
 	static String switchedOffLine(boolean zh, List<String> disabled) {
 		return zh ? DisabledMods.FILE + " 里关掉了 " + disabled.size() + " 个 mod：" + String.join("、", disabled)
 				: disabled.size() + " mod(s) switched off in " + DisabledMods.FILE + ": " + String.join(", ", disabled);
+	}
+
+	/** The log line for one mod: its id, the reason category, and the first concrete detail we actually have. */
+	private static String failureLine(ModCatalog.Entry e) {
+		List<CompatibilityFinding> findings = CompatibilityFindings.all().stream()
+				.filter(f -> f.modId().equals(e.modId())).toList();
+		if (findings.isEmpty()) {
+			String detail = e.statusDetail().isEmpty() ? "no further detail" : e.statusDetail();
+			return e.modId() + " [other] " + shorten(detail);
+		}
+		CompatibilityFinding f = findings.stream()
+				.filter(x -> x.confidence() == CompatibilityFinding.Confidence.CONFIRMED)
+				.findFirst().orElse(findings.get(0));
+		return e.modId() + " [" + FailureReason.of(f).label(false) + "] " + shorten(f.detail());
+	}
+
+	private static String shorten(String text) {
+		return text.length() <= 140 ? text : text.substring(0, 137) + "...";
 	}
 
 	/** One finding as a player reads it: who, what, why, and the id a log search or a bug report can quote. */

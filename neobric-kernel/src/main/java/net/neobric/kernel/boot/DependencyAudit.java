@@ -24,6 +24,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
+import net.neobric.api.CompatibilityFinding;
+import net.neobric.api.CompatibilityFindings;
 import net.neobric.api.DiscoveredMod;
 import net.neobric.api.Ecosystem;
 import net.neobric.api.Side;
@@ -174,16 +176,30 @@ public final class DependencyAudit {
 					// Only when we know the index covers everything that is loaded. Otherwise this is the one
 					// thing a diagnostic must never do: accuse a mod of a problem it does not have.
 					if (indexComplete) {
-						missing.add(describe(mod) + " requires " + dep.getModId() + " "
-								+ dep.getVersionConstraint() + " — not installed");
+						String detail = describe(mod) + " requires " + dep.getModId() + " "
+								+ dep.getVersionConstraint() + " — not installed";
+						missing.add(detail);
+						CompatibilityFindings.record(new CompatibilityFinding(
+								"dependency:missing:" + dep.getModId(), mod.getId(),
+								"requires " + dep.getModId(), "DependencyAudit",
+								CompatibilityFinding.Confidence.CONFIRMED, false, detail,
+								List.of("requiredId=" + dep.getModId(),
+										"range=" + dep.getVersionConstraint(), "installedVersion=none")));
 						unmet.add(new Unmet(mod.getId(), mod.getDisplayName(), mod.getEcosystem(),
 								dep.getModId(), String.valueOf(dep.getVersionConstraint()), null));
 					}
 					continue;
 				}
 				if (!dep.isSatisfiedBy(provider.getVersion())) {
-					unsatisfied.add(describe(mod) + " requires " + dep.getModId() + " " + dep.getVersionConstraint()
-							+ " but " + describe(provider) + " is version " + provider.getVersion());
+					String detail = describe(mod) + " requires " + dep.getModId() + " " + dep.getVersionConstraint()
+							+ " but " + describe(provider) + " is version " + provider.getVersion();
+					unsatisfied.add(detail);
+					CompatibilityFindings.record(new CompatibilityFinding(
+							"dependency:range:" + dep.getModId(), mod.getId(),
+							"requires " + dep.getModId() + " " + dep.getVersionConstraint(), "DependencyAudit",
+							CompatibilityFinding.Confidence.CONFIRMED, false, detail,
+							List.of("requiredId=" + dep.getModId(), "range=" + dep.getVersionConstraint(),
+									"installedVersion=" + provider.getVersion())));
 					unmet.add(new Unmet(mod.getId(), mod.getDisplayName(), mod.getEcosystem(),
 							dep.getModId(), String.valueOf(dep.getVersionConstraint()), provider.getVersion()));
 					continue;

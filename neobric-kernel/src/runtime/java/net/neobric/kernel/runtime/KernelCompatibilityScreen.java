@@ -4,6 +4,7 @@ package net.neobric.kernel.runtime;
 import java.util.List;
 import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
 import net.neobric.api.CompatibilityFinding;
+import net.neobric.api.FailureReason;
 import net.neobric.api.ModCatalog;
 import net.neobric.kernel.ui.DialogLang;
 import net.minecraft.client.gui.screens.ConfirmScreen;
@@ -44,12 +45,22 @@ final class KernelCompatibilityScreen extends ConfirmScreen {
 		for (CompatibilityFinding finding : findings) {
 			String name = ModCatalog.everything().stream().filter(e -> e.modId().equals(finding.modId()))
 					.map(ModCatalog.Entry::name).findFirst().orElse(finding.modId());
-			text.append(name).append(": ").append(finding.feature()).append('\n');
+			// Name the reason, not just the contract: a player deciding Continue/Quit needs to know whether this is
+			// a wrong MC version, a missing prerequisite or a Mixin that could not bind.
+			text.append(name).append(" [").append(FailureReason.of(finding).label(false)).append("]: ")
+					.append(finding.feature()).append(" — ").append(shorten(finding.detail())).append('\n');
+			if (!finding.evidence().isEmpty()) {
+				text.append("    ").append(shorten(finding.evidence().get(0))).append('\n');
+			}
 		}
 		if (more > 0) text.append(lang.get("compat.more", more)).append('\n');
 		text.append('\n').append(lang.get("compat.reportDetails"));
 		if (forLaunch) text.append('\n').append(lang.get("compat.note"));
 		return text.toString();
+	}
+
+	private static String shorten(String text) {
+		return text.length() <= 160 ? text : text.substring(0, 157) + "...";
 	}
 
 	private static Component message(List<CompatibilityFinding> findings, int more, boolean forLaunch) {
