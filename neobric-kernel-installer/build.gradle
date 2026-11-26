@@ -3,7 +3,14 @@ plugins {
 }
 
 group = 'net.neobric'
-version = '0.4.0-dev'
+
+// The loader version lives in ONE file: version.properties at the repository root. It drives the jar versions,
+// the published manifest and the in-game brand (which reads the kernel jar's file name).
+def versionProps = new Properties()
+file('../version.properties').withInputStream { versionProps.load(it) }
+def loaderVersion = versionProps.getProperty('neobric.version').trim()
+def supportedMc = versionProps.getProperty('minecraft').trim()
+version = loaderVersion
 
 java {
 	sourceCompatibility = JavaVersion.VERSION_17
@@ -24,9 +31,10 @@ def kernelDir = file('../neobric-kernel')
 // built since bundled whatever stale jar was still lying in build/libs, and a clean clone could not build at
 // all: the name it asked for was one nothing would ever produce.
 def moduleVersion = { File dir ->
-	def m = (dir.toPath().resolve('build.gradle').toFile().text =~ /(?m)^version\s*=\s*['"]([^'"]+)['"]/)
-	if (!m) throw new GradleException("no version in ${dir}/build.gradle")
-	m[0][1]
+	// The kernel's version is the loader version from version.properties, not a separate literal in its build file.
+	def m = versionProps.getProperty('neobric.version')
+	if (!m) throw new GradleException("no neobric.version in ${dir}/../version.properties")
+	m.trim()
 }
 def kernelJar  = { "neobric-kernel-${moduleVersion(kernelDir)}.jar" }
 def genResources = layout.buildDirectory.dir('generated-resources')
@@ -226,6 +234,30 @@ tasks.register('bundleNeobric') {
 sourceSets.main.resources.srcDir genLinkCheck
 processResources.dependsOn 'bundleLinkCheck'
 
+tasks.register('syncVersionManifest') {
+	description = 'Generate version.json from version.properties - one source for the loader version.'
+	inputs.file(file('../version.properties')).withPropertyName('versionProperties')
+	outputs.file(file('../version.json'))
+	doLast {
+		def base = "https://codeberg.org/SYSTEM-WIN-ZDY/Neobric/releases/download/mc-${supportedMc}/${loaderVersion}-"
+		def manifest = [
+			version: loaderVersion,
+			name: 'Neobric',
+			minecraft: supportedMc,
+			loader: 'Neobric',
+			installer: 'kernel-installer.jar',
+			assets: [
+				'kernel-installer.jar'                          : base + 'kernel-installer.jar',
+				"patched-mc-neoforge-${supportedMc}.jar"        : base + "patched-mc-neoforge-${supportedMc}.jar",
+				'neoforge-runtime.jar'                          : base + 'neoforge-runtime.jar',
+				"vanilla-reference-${supportedMc}.jar"          : base + "vanilla-reference-${supportedMc}.jar",
+			],
+			install: [loader: [], kernel: 'kernel-installer.jar'],
+		]
+		file('../version.json').text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(manifest)) + '\n'
+	}
+}
+
 // ---- Forge-format installer manifest: what devL's NeoForge-style install reads ----
 //
 // devL treats this jar exactly like a NeoForge installer: it reads install_profile.json + version.json and
@@ -236,6 +268,7 @@ processResources.dependsOn 'bundleLinkCheck'
 def forgeResources = layout.buildDirectory.dir('generated-forge')
 
 tasks.register('bundleForgeManifest') {
+	dependsOn 'syncVersionManifest'
 	description = 'Add install_profile.json, version.json and a maven payload for NeoForge-style installers.'
 	dependsOn 'bundleNeobric'
 	def manifestFile = new File(genResources.get().asFile, 'neobric-kernel-libraries.json')

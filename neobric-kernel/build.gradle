@@ -7,7 +7,14 @@ base {
 	archivesName = 'neobric-kernel'
 }
 
-version = '0.1.0-SNAPSHOT'
+
+// The loader version lives in ONE file: version.properties at the repository root. It drives the jar versions,
+// the published manifest and the in-game brand (which reads the kernel jar's file name).
+def versionProps = new Properties()
+file('../version.properties').withInputStream { versionProps.load(it) }
+def loaderVersion = versionProps.getProperty('neobric.version').trim()
+def supportedMc = versionProps.getProperty('minecraft').trim()
+version = loaderVersion
 
 java {
 	// The sovereign kernel raises the floor to Java 21 (records, pattern switch, sealed types). The game itself
