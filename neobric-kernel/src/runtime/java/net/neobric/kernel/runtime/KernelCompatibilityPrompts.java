@@ -1,11 +1,13 @@
 /* Copyright 2026 The Neobric Project. Licensed under the Apache License, Version 2.0. */
 package net.neobric.kernel.runtime;
 
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import net.neobric.api.CompatibilityFinding;
 import net.neobric.api.CompatibilityFindings;
+import net.neobric.api.ModCatalog;
 import net.neobric.kernel.boot.KernelLoadReport;
 import net.neobric.kernel.ui.CompatibilityDecision;
 import net.neobric.kernel.util.Caught;
@@ -29,7 +31,10 @@ public final class KernelCompatibilityPrompts {
 	private static List<CompatibilityFinding> active = List.of();
 	/** Whether {@link #active} holds a question the launch could not ask in a window, so that refusing it stops the game. */
 	private static boolean activeForLaunch;
+	private static boolean noticeOnly;
 	private static boolean stopping;
+	/** Every mod already named in a failure notice: one notice per mod, even if the ledger revision changes later. */
+	private static final Set<String> MOD_NOTICE_SHOWN = new LinkedHashSet<>();
 
 	private KernelCompatibilityPrompts() { }
 
@@ -63,7 +68,10 @@ public final class KernelCompatibilityPrompts {
 		if (minecraft.level != null) askAgain();
 		List<CompatibilityFinding> pending = CompatibilityDecision.drain().stream()
 				.filter(f -> !DECLINED.contains(f.key())).toList();
-		if (pending.isEmpty()) return;
+		if (pending.isEmpty()) {
+			showModFailureNotice(minecraft);
+			return;
+		}
 		if (policy == CompatibilityDecision.Policy.STRICT) {
 			stopNormally(minecraft, "strict policy rejected " + pending.size() + " confirmed required feature loss(es)");
 			return;
@@ -76,6 +84,7 @@ public final class KernelCompatibilityPrompts {
 		// The launch's own question, asked here because no window could ask it (a phone launcher's runtime cannot
 		// start one): the same contract as that window, so Quit stops the game rather than returning to the title.
 		activeForLaunch = shown.stream().anyMatch(CompatibilityDecision::askedInGameForTheLaunch);
+		noticeOnly = false;
 		try {
 			prompt = new KernelCompatibilityScreen(shown, pending.size() - shown.size(), activeForLaunch,
 					continued -> answer(minecraft, continued));
@@ -92,6 +101,42 @@ public final class KernelCompatibilityPrompts {
 		}
 	}
 
+	/**
+	 * FAILED or DEGRADED mods are reported to the player even when no required feature loss was found. Unlike the
+	 * confirmation above this is only a notice: either button ignores it and keeps the game running.
+	 */
+	private static void showModFailureNotice(Minecraft minecraft) {
+		List<CompatibilityFinding> failures = new ArrayList<>();
+		for (ModCatalog.Entry e : ModCatalog.failures()) {
+			if (MOD_NOTICE_SHOWN.contains(e.modId())) continue;
+			String detail = e.statusDetail().isEmpty()
+					? e.status() == ModCatalog.Status.FAILED ? "did not finish loading" : "partly did not run"
+					: e.statusDetail();
+			failures.add(new CompatibilityFinding("mod-status:" + e.modId(), e.modId(), "mod load problem",
+					"ModCatalog", CompatibilityFinding.Confidence.CONFIRMED, false, detail,
+					List.of("status=" + e.status())));
+		}
+		if (failures.isEmpty()) return;
+		for (CompatibilityFinding f : failures) MOD_NOTICE_SHOWN.add(f.modId());
+		previous = minecraft.gui.screen();
+		active = failures;
+		activeForLaunch = false;
+		noticeOnly = true;
+		try {
+			prompt = new KernelCompatibilityScreen(failures, 0, false, continued -> answer(minecraft, continued), true);
+			minecraft.gui.setScreen(prompt);
+			NeobricLog.warn("[Neobric/Load] showing a mod-load notice for %d mod(s); the player can ignore and continue",
+					failures.size());
+		} catch (RuntimeException | LinkageError unavailable) {
+			// A notice must never become a crash: log and leave the game alone.
+			prompt = null;
+			active = List.of();
+			previous = null;
+			noticeOnly = false;
+			Caught.warn(unavailable, "[Neobric/Load] could not show the mod-load notice; load-report.txt has the details");
+		}
+	}
+
 	private static void askAgain() {
 		boolean again = false;
 		for (CompatibilityFinding f : CompatibilityFindings.confirmedRequired()) again |= DECLINED.remove(f.key());
@@ -102,6 +147,7 @@ public final class KernelCompatibilityPrompts {
 		prompt = null;
 		active = List.of();
 		activeForLaunch = false;
+		noticeOnly = false;
 		previous = null;
 		CompatibilityDecision.queue();
 	}
@@ -110,11 +156,18 @@ public final class KernelCompatibilityPrompts {
 		if (prompt == null) return;
 		List<CompatibilityFinding> answered = active;
 		boolean forLaunch = activeForLaunch;
+		boolean notice = noticeOnly;
 		Screen restore = previous;
 		prompt = null;
 		active = List.of();
 		activeForLaunch = false;
+		noticeOnly = false;
 		previous = null;
+		// A mod-load notice is information, not a decision: either button ignores it and returns to the game.
+		if (notice) {
+			minecraft.gui.setScreen(restore == null ? new TitleScreen() : restore);
+			return;
+		}
 		if (continued) {
 			CompatibilityDecision.acknowledge(answered);
 			minecraft.gui.setScreen(restore);
