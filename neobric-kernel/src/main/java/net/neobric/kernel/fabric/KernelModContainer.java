@@ -171,7 +171,8 @@ public final class KernelModContainer extends ModContainerImpl {
 				roots.add(root);
 			}
 			return Collections.unmodifiableList(roots);
-		} catch (IOException e) {
+		} catch (Throwable e) {
+			// FileSystemNotFoundException (no jdk.zipfs on a trimmed JRE) is a RuntimeException, not IOException.
 			Caught.warn(e, "[Neobric/Fabric] could not open %s for %s", jar.getFileName(), metadata.getId());
 			return List.of();
 		}

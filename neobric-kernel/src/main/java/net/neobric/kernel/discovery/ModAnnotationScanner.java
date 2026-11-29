@@ -18,14 +18,10 @@ package net.neobric.kernel.discovery;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.FileSystem;
-import java.nio.file.FileSystems;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.stream.Stream;
 
 import org.objectweb.asm.AnnotationVisitor;
 import org.objectweb.asm.ClassReader;
@@ -135,17 +131,18 @@ public final class ModAnnotationScanner {
 	public static List<ModClassInfo> scan(Path jar) throws IOException {
 		List<ModClassInfo> found = new ArrayList<>();
 
-		try (FileSystem fs = FileSystems.newFileSystem(jar, (ClassLoader) null)) {
-			for (Path root : fs.getRootDirectories()) {
-				try (Stream<Path> walk = Files.walk(root)) {
-					for (Path entry : (Iterable<Path>) walk::iterator) {
-						if (!entry.toString().endsWith(".class")) continue;
-						if (!Files.isRegularFile(entry)) continue;
-
-						ModClassInfo info = scanClass(entry);
-						if (info != null) found.add(info);
-					}
+		// ZipFile avoids a jdk.zipfs dependency; a trimmed JRE without that provider used to find no mod classes.
+		try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(jar.toFile())) {
+			var entries = zip.entries();
+			while (entries.hasMoreElements()) {
+				var entry = entries.nextElement();
+				if (entry.isDirectory() || !entry.getName().endsWith(".class")) continue;
+				byte[] bytes;
+				try (InputStream in = zip.getInputStream(entry)) {
+					bytes = in.readAllBytes();
 				}
+				ModClassInfo info = scanClass(bytes);
+				if (info != null) found.add(info);
 			}
 		}
 
@@ -153,12 +150,7 @@ public final class ModAnnotationScanner {
 		return found;
 	}
 
-	private static ModClassInfo scanClass(Path classFile) throws IOException {
-		byte[] bytes;
-		try (InputStream in = Files.newInputStream(classFile)) {
-			bytes = in.readAllBytes();
-		}
-
+	private static ModClassInfo scanClass(byte[] bytes) {
 		ModCollector collector = new ModCollector();
 		new ClassReader(bytes).accept(collector, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
 		return collector.family != null

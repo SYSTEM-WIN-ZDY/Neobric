@@ -16,8 +16,6 @@
 
 package net.neobric.kernel.boot;
 
-import java.nio.file.FileSystem;
-import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -165,17 +163,9 @@ public final class KernelClientPacks {
 	 */
 	private static boolean carriesClientAssets(Path jar) {
 		if (jar == null || !Files.isRegularFile(jar)) return false;
-		try (FileSystem fs = FileSystems.newFileSystem(jar, (ClassLoader) null)) {
-			for (Path root : fs.getRootDirectories()) {
-				if (Files.exists(root.resolve("pack.mcmeta"))) return true;
-				if (Files.isDirectory(root.resolve("assets"))) return true;
-			}
-		} catch (Throwable ignored) {
-			// unreadable / not a zip — nothing to serve
-			Caught.warn(ignored, "[Neobric/ClientPacks] could not open %s to look for client assets; none are served "
-					+ "from it", jar.getFileName());
-		}
-		return false;
+		// No zipfs dependency: trimmed JREs may have no zip filesystem provider at all.
+		return net.neobric.kernel.util.ZipAccess.has(jar, "pack.mcmeta")
+				|| net.neobric.kernel.util.ZipAccess.hasDirectory(jar, "assets/");
 	}
 
 	private static String stripExtension(String name) {
@@ -226,16 +216,7 @@ public final class KernelClientPacks {
 
 	private static boolean declaresPackMetadata(Path jar) {
 		if (jar == null || !Files.isRegularFile(jar)) return false;
-		try (FileSystem fs = FileSystems.newFileSystem(jar, (ClassLoader) null)) {
-			for (Path root : fs.getRootDirectories()) {
-				if (Files.isRegularFile(root.resolve("pack.mcmeta"))) return true;
-			}
-		} catch (Throwable ignored) {
-			// unreadable — NeoForge's reader, which is what it had before
-			Caught.warn(ignored, "[Neobric/ClientPacks] could not open %s to look for pack.mcmeta; its pack goes "
-					+ "through NeoForge's reader", jar.getFileName());
-		}
-		return false;
+		return net.neobric.kernel.util.ZipAccess.has(jar, "pack.mcmeta");
 	}
 
 	/**
