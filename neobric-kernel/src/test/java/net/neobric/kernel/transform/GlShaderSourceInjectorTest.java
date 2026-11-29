@@ -1,0 +1,83 @@
+/* Copyright 2026 The Neobric Project. Licensed under the Apache License, Version 2.0. */
+package net.neobric.kernel.transform;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.MethodVisitor;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.MethodInsnNode;
+
+import net.fabricmc.api.EnvType;
+import net.neobric.kernel.interop.GlShaderCompat;
+
+class GlShaderSourceInjectorTest {
+	private static final int GL_VERTEX_SHADER = 0x8B31;
+	private static final int GL_FRAGMENT_SHADER = 0x8B30;
+	private static final String TF_SHADER = "#version 330\nin vec3 Position;\nout vec3 Position_0;\nvoid main() {\n    Position_0 = Position;\n}\n";
+
+	@Test
+	void transformFeedbackVertexShaderGetsHarmlessPositionWrite() {
+		CharSequence patched = GlShaderCompat.patchSource(GL_VERTEX_SHADER, TF_SHADER);
+		assertTrue(patched.toString().contains("gl_Position = vec4(0.0);"));
+		assertTrue(patched.toString().contains("Position_0 = Position;"));
+	}
+
+	@Test
+	void shadersThatAlreadyWritePositionAreLeftAlone() {
+		String source = "#version 330\nvoid main() { gl_Position = vec4(1.0); }";
+		assertEquals(source, GlShaderCompat.patchSource(GL_VERTEX_SHADER, source).toString());
+	}
+
+	@Test
+	void nonVertexShadersAreLeftAlone() {
+		assertEquals(TF_SHADER, GlShaderCompat.patchSource(GL_FRAGMENT_SHADER, TF_SHADER).toString());
+	}
+
+	@Test
+	void guestGlShaderSourceCallsAreRoutedThroughTheHelper() {
+		byte[] original = hostCallingGlShaderSource();
+		byte[] transformed = new GlShaderSourceInjector().transform("example/mod/ShaderHost", original,
+				new TransformContext(EnvType.CLIENT, false, "named"));
+		assertNotSame(original, transformed);
+		ClassNode node = new ClassNode();
+		new ClassReader(transformed).accept(node, 0);
+		boolean routed = false;
+		for (var method : node.methods) {
+			for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+				if (insn instanceof MethodInsnNode call && "patchSource".equals(call.name)) routed = true;
+			}
+		}
+		assertTrue(routed);
+	}
+
+	@Test
+	void kernelClassesAreLeftAlone() {
+		byte[] original = hostCallingGlShaderSource();
+		assertEquals(original, new GlShaderSourceInjector().transform("net.neobric.kernel.interop.SomeShader", original,
+				new TransformContext(EnvType.CLIENT, false, "named")));
+	}
+
+	private static byte[] hostCallingGlShaderSource() {
+		ClassWriter writer = new ClassWriter(0);
+		writer.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, "example/mod/ShaderHost", null, "java/lang/Object", null);
+		MethodVisitor method = writer.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "compile",
+				"(ILjava/lang/CharSequence;)V", null, null);
+		method.visitCode();
+		method.visitVarInsn(Opcodes.ILOAD, 0);
+		method.visitVarInsn(Opcodes.ALOAD, 1);
+		method.visitMethodInsn(Opcodes.INVOKESTATIC, "org/lwjgl/opengl/GL20C", "glShaderSource",
+				"(ILjava/lang/CharSequence;)V", false);
+		method.visitInsn(Opcodes.RETURN);
+		method.visitMaxs(2, 2);
+		method.visitEnd();
+		writer.visitEnd();
+		return writer.toByteArray();
+	}
+}
