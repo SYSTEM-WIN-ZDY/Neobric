@@ -49,7 +49,7 @@ if [ -z "$JAVA" ]; then
 	echo >&2
 	echo "Looked in: JAVA_HOME, PATH, and the Minecraft launcher's runtime folder." >&2
 	echo "If you have a Minecraft launcher installed, start the game once so it downloads a runtime," >&2
-	echo "then run this again. Otherwise install Java 17 or newer." >&2
+	echo "then run this again. Otherwise install Java 21 or newer." >&2
 	printf 'Press Return to close. '
 	read -r _ 2>/dev/null
 	exit 1

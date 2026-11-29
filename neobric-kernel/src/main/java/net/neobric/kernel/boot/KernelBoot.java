@@ -1497,13 +1497,23 @@ public final class KernelBoot {
 					if (entry.isDirectory() || !nested || !name.endsWith(".jar")) continue;
 
 					String simple = name.substring(name.lastIndexOf('/') + 1);
-					if (!seen.add(simple)) continue;
-
-					Path target = outDir.resolve(simple);
-					Files.createDirectories(outDir);
+					byte[] child;
 					try (java.io.InputStream in = zip.getInputStream(entry)) {
-						Files.copy(in, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+						child = in.readAllBytes();
 					}
+					java.util.zip.CRC32 crc32 = new java.util.zip.CRC32();
+					crc32.update(child);
+					long crc = crc32.getValue();
+					// Two mods commonly nest DIFFERENT jars under the same basename. A basename-only key
+					// dropped one of them, so its owner failed with NoClassDefFoundError. Key by parent +
+					// entry path + content, and bucket by content so a case-insensitive filesystem cannot
+					// overwrite Foo.jar with foo.jar.
+					String key = modJar.toAbsolutePath().normalize() + "!" + name + "@" + crc;
+					if (!seen.add(key)) continue;
+					Path target = outDir.resolve(Long.toUnsignedString(crc) + "-" + Integer.toHexString(name.hashCode()))
+							.resolve(simple);
+					Files.createDirectories(target.getParent());
+					Files.write(target, child);
 					extracted.add(target);
 					String[] coordinate = declared.get(name);
 					if (coordinate != null) coordinates.put(target, coordinate);

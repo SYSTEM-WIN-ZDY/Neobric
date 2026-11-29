@@ -498,7 +498,12 @@ final class OldInstallCleanup {
 			int at = 0;
 			while (at < text.length() && coordinate.find(at)) {
 				// group/artifact/version/ -- the library's directory, whatever classifier or extension follows.
-				referenced.add("net/neobric" + coordinate.group(1).replace('.', '/') + "/" + coordinate.group(2) + "/"
+				// The group is part of the match: a coordinate-only reference to net.forbric must protect
+				// libraries/net/forbric/..., not a made-up net/neobric path, or cleanup deletes a library
+				// another profile still names.
+				String prefix = coordinate.group().regionMatches(true, 0, "net.forbric", 0, 11)
+						? "net/forbric" : "net/neobric";
+				referenced.add(prefix + coordinate.group(1).replace('.', '/') + "/" + coordinate.group(2) + "/"
 						+ coordinate.group(3) + "/");
 				at = coordinate.start() + 1;
 			}
