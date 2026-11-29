@@ -6,6 +6,7 @@ import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.InsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 
@@ -42,8 +43,18 @@ public final class GlShaderSourceInjector implements ClassTransformer {
 					default -> null;
 				};
 				if (patchedDesc == null) continue;
+				// The original call needs BOTH arguments after us. patchSource(I, ref)ref consumes them, so
+				// duplicate the pair first and drop the stale original reference afterwards:
+				//   [int, ref] -> DUP2 -> [int, ref, int, ref] -> patchSource -> [int, ref, newRef]
+				//   -> SWAP, POP -> [int, newRef] -> original glShaderSource.
+				method.instructions.insertBefore(insn, new InsnNode(Opcodes.DUP2));
 				method.instructions.insertBefore(insn,
 						new MethodInsnNode(Opcodes.INVOKESTATIC, HELPER, "patchSource", patchedDesc, false));
+				method.instructions.insertBefore(insn, new InsnNode(Opcodes.SWAP));
+				method.instructions.insertBefore(insn, new InsnNode(Opcodes.POP));
+				// DUP2 raises the high-water mark by two words; the original class's max_stack is otherwise stale
+				// and the class fails verification with a stack overflow.
+				method.maxStack += 2;
 				changed = true;
 			}
 		}
