@@ -51,6 +51,17 @@ class NativeLibraryLoadInjectorTest {
 	}
 
 	@Test
+	void nativeLoadFailuresAreCaughtInTheGuestMethod() {
+		byte[] original = hostCalling("load");
+		byte[] transformed = new NativeLibraryLoadInjector().transform("example/mod/NativeHost", original,
+				new TransformContext(EnvType.CLIENT, false, "named"));
+		ClassNode node = new ClassNode();
+		new ClassReader(transformed).accept(node, 0);
+		MethodNode target = node.methods.stream().filter(m -> "load".equals(m.name)).findFirst().orElseThrow();
+		assertTrue(target.tryCatchBlocks.stream().anyMatch(t -> "java/lang/UnsatisfiedLinkError".equals(t.type)));
+	}
+
+	@Test
 	void kernelClassesAreLeftAlone() {
 		byte[] original = hostCalling("load");
 		assertEquals(original, new NativeLibraryLoadInjector().transform("net.neobric.kernel.interop.SomeLoader", original,
