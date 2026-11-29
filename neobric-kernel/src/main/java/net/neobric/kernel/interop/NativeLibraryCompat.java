@@ -49,20 +49,34 @@ public final class NativeLibraryCompat {
 	}
 
 	public static void load(String path) {
-		System.load(fix(path));
+		Result result = fix(path);
+		String fixed = result.path();
+		boolean wasPatched = result.patched();
+		try {
+			System.load(fixed);
+		} catch (UnsatisfiedLinkError unavailable) {
+			if (!wasPatched || "off".equalsIgnoreCase(System.getProperty(PROPERTY + ".failSoft", "on"))) throw unavailable;
+			// A .so built against glibc can still need symbols bionic does not export (stderr, ...). There is no
+			// Android build of that library to load instead, so letting the linker error escape makes a mod's own
+			// fatal handler crash the whole game. Degrade instead, with the reason in latest.log.
+			NeobricLog.warn("[Neobric/Native] %s still cannot load on Android (%s); the mod will run without it",
+					path, unavailable.getMessage());
+		}
 	}
 
 	public static void loadLibrary(String name) {
 		System.loadLibrary(name);
 	}
 
-	private static String fix(String path) {
-		if (!enabled() || path == null || path.isEmpty()) return path;
+	private record Result(String path, boolean patched) { }
+
+	private static Result fix(String path) {
+		if (!enabled() || path == null || path.isEmpty()) return new Result(path, false);
 		try {
 			Path file = Path.of(path);
-			if (!Files.isRegularFile(file)) return path;
+			if (!Files.isRegularFile(file)) return new Result(path, false);
 			byte[] bytes = Files.readAllBytes(file);
-			if (bytes.length < 4 || bytes[0] != 0x7f || bytes[1] != 'E' || bytes[2] != 'L' || bytes[3] != 'F') return path;
+			if (bytes.length < 4 || bytes[0] != 0x7f || bytes[1] != 'E' || bytes[2] != 'L' || bytes[3] != 'F') return new Result(path, false);
 			boolean changed = false;
 			for (Mapping mapping : MAPPINGS) {
 				int at;
@@ -71,15 +85,16 @@ public final class NativeLibraryCompat {
 					changed = true;
 				}
 			}
-			if (!changed) return path;
+			if (!changed) return new Result(path, false);
 			Files.write(file, bytes);
 			NeobricLog.info("[Neobric/Native] patched DT_NEEDED glibc names in %s to bionic equivalents",
 					file.getFileName());
+			return new Result(path, true);
 		} catch (IOException | RuntimeException unpatchable) {
 			// Leave the library alone; System.load still gets its original error and the mod reports it.
 			NeobricLog.warn("[Neobric/Native] could not patch %s: %s", path, unpatchable);
 		}
-		return path;
+		return new Result(path, false);
 	}
 
 	private static int indexOf(byte[] haystack, byte[] needle) {
