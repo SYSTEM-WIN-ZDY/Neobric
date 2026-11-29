@@ -459,6 +459,11 @@ public final class KernelBoot {
 		if (!"off".equalsIgnoreCase(System.getProperty(net.neobric.kernel.interop.NativeLibraryCompat.PROPERTY, "on"))) {
 			chain.register(TransformPhase.COREMOD, new net.neobric.kernel.transform.NativeLibraryLoadInjector());
 		}
+		// GL wrappers such as SFPEW/MobileGL require vertex shaders to write gl_Position; transform-feedback shaders
+		// never do. Add a harmless write at the guest's glShaderSource call; nothing else about the shader changes.
+		if (!"off".equalsIgnoreCase(System.getProperty(net.neobric.kernel.interop.GlShaderCompat.PROPERTY, "on"))) {
+			chain.register(TransformPhase.COREMOD, new net.neobric.kernel.transform.GlShaderSourceInjector());
+		}
 		// A plugin that reaches its mod's platform provider while Mixin prepares configs no longer defines game classes
 		// by verifying that provider: NeobricClassLoader defers those checks for any class defined inside a weave.
 		// See VerifierTypeDeferral.
