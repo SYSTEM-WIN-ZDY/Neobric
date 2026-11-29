@@ -453,6 +453,12 @@ public final class KernelBoot {
 		// One mod's mixin config plugin must not be able to abort config preparation for every other mod. Mixin
 		// guards plugin construction but not the calls, and a throw there escapes select(). See GuestMixinPluginGuard.
 		chain.register(TransformPhase.COREMOD, new GuestMixinPluginGuard());
+		// Desktop mods' native libraries often link against libpthread.so.0, which bionic does not have. Route
+		// System.load through a patch that rewrites that one DT_NEEDED entry; a library that cannot be fixed
+		// still fails with its original error.
+		if (!"off".equalsIgnoreCase(System.getProperty(net.neobric.kernel.interop.NativeLibraryCompat.PROPERTY, "on"))) {
+			chain.register(TransformPhase.COREMOD, new net.neobric.kernel.transform.NativeLibraryLoadInjector());
+		}
 		// A plugin that reaches its mod's platform provider while Mixin prepares configs no longer defines game classes
 		// by verifying that provider: NeobricClassLoader defers those checks for any class defined inside a weave.
 		// See VerifierTypeDeferral.
