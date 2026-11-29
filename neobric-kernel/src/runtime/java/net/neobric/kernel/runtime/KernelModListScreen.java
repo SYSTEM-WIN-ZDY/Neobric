@@ -16,487 +16,575 @@
 
 package net.neobric.kernel.runtime;
 
+import java.io.Closeable;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Consumer;
 
+import java.nio.file.Path;
+
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractStringWidget;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.CycleButton;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.FocusableTextWidget;
+import net.minecraft.client.gui.components.ImageWidget;
+import net.minecraft.client.gui.components.MultiLineTextWidget;
+import net.minecraft.client.gui.components.ObjectSelectionList;
+import net.minecraft.client.gui.components.ScrollableLayout;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.layouts.EqualSpacingLayout;
+import net.minecraft.client.gui.layouts.FrameLayout;
+import net.minecraft.client.gui.layouts.GridLayout;
+import net.minecraft.client.gui.layouts.GridLayout.RowHelper;
+import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
+import net.minecraft.client.gui.layouts.LinearLayout;
+import net.minecraft.client.gui.layouts.LinearLayout.Orientation;
+import net.minecraft.client.gui.layouts.SpacerElement;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
+import net.minecraft.client.renderer.texture.TextureManager;
+import net.minecraft.locale.Language;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.CommonComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.util.ARGB;
+import net.minecraft.network.chat.TextColor;
 import net.neobric.api.CompatibilityFinding;
 import net.neobric.api.CompatibilityFindings;
-import net.neobric.api.Ecosystem;
 import net.neobric.api.FailureReason;
 import net.neobric.api.ModCatalog;
 import net.neobric.kernel.ui.ModListRows;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.ObjectSelectionList;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.FormattedText;
+import net.neoforged.neoforge.client.gui.widget.BackgroundWithPipingWidget;
+import net.neoforged.neoforge.client.gui.widget.ResizableTextureImageWidget;
+import net.neoforged.neoforge.client.gui.widget.SolidColorWidget;
 
 /**
- * The Mods screen for an instance that runs three loaders.
- *
- * <p>It replaces NeoForge's, which is reached from the pause menu's mods button. NeoForge's screen is not broken —
- * it lists {@code ModList.get()}, which is every mod NeoForge loaded, and that is the right answer on a NeoForge
- * instance. Here it is three mods out of sixteen, and the same is true of every other family's screen: each is
- * complete for its own loader and none of them can answer for the instance. So the button now opens the one list
- * that can, {@link ModCatalog}.
- *
- * <p>Drawn rather than composed out of a vanilla layout on purpose: what a player needs from this screen is which
- * mods are here and which loader each came from, and the second half has no vanilla widget because no vanilla
- * screen has ever had to say it. Each row carries its ecosystem as a coloured tag.
- *
- * <p>The rows are the installed jars plus whatever else has settings a player could otherwise not reach: a mod a jar
- * carries inside itself that has a config screen, the game itself, a loader's own mod with one (see
- * {@link ModListRows}). The title still counts the installed jars.
+ * The Mods screen for an instance that runs several loaders, laid out exactly like NeoForge's own Mods screen:
+ * a 150px searchable, sortable sidebar and a 250px framed information panel in a header/footer layout. The rows
+ * come from {@link ModCatalog} so every ecosystem is represented; the extra facts a multi-loader instance has to
+ * tell (which loader a mod came from, what failed) live in the information panel where NeoForge puts metadata.
  */
 public final class KernelModListScreen extends Screen {
-	private static final int TAG_FABRIC = 0xFFDBB03B;
-	private static final int TAG_NEOFORGE = 0xFFE5834C;
-	/** A refused jar's tag (the colour MinecraftForge's rows had while Neobric loaded them). */
-	private static final int TAG_REFUSED = 0xFF8B9BC4;
-	private static final int DIM = 0xFFA0A0A0;
-	private static final int BRIGHT = 0xFFFFFFFF;
-	/** Panel wash, so mod names stay legible over whatever the world happens to look like behind them. */
-	private static final int PANEL = 0xC0000000;
-	private static final int SELECTED = 0x60FFFFFF;
-	/**
-	 * Rows for mods something went wrong with.
-	 *
-	 * <p>The marker is a character rather than colour alone: colour alone is not readable to everyone, and this
-	 * row is the one carrying the information a player most needs.
-	 */
-	private static final int BROKEN = 0xFFE06C6C;
-	private static final String BROKEN_MARK = "! ";
-	/** How many unconfirmed notes the detail pane names for one mod before pointing at the machine report. */
-	private static final int SUSPECTED_NOTES = 3;
-	private static final int PAD = 6;
-	/** How far a mod listed under the parent it names is drawn in from its parent. */
-	private static final int INDENT = 10;
-	private static final int SEARCH_Y = 32;
-	private static final int LIST_TOP = 54;
-	/** The bottom strip the Config/Done buttons live in. Detail text must NEVER be drawn into it. */
-	private static final int BOTTOM_BAR = 34;
-	private static final int LINE_H = 12;
+	private static final int SIDEBAR_CONTROLS_WIDTH = 150;
+	private static final int SIDEBAR_SORT_BUTTON_WIDTH = 50;
+	private static final int SIDEBAR_CONTROLS_HEIGHT = Button.DEFAULT_HEIGHT;
+	private static final int SIDEBAR_MODS_LIST_WIDTH = 150;
+	private static final int INFO_PANEL_WIDTH = 250;
+	private static final int INFO_PANEL_FRAME_PADDING = 2;
+	private static final int ICON_SIZE = 24;
+	private static final int MAIN_PADDING = 4;
+	private static final int BUTTON_PANEL_HEIGHT = 26;
 
 	private final Screen parent;
-	/** Every row, worked out once per {@link #init}: deciding which carried mods have a config asks every one of them. */
-	private List<ModListRows.Row> planned = List.of();
-	private ModList list;
-	private EditBox search;
-	private Button config;
-	/** Whether the selected row has a config screen: asked once per selection change, read by the button and the pane. */
-	private boolean selectedHasConfig;
+	/** The catalogue rows, converted once into display data so the widgets never touch the boot-side API. */
+	private final List<Display> all = new ArrayList<>();
+	private final List<ModsList.Entry> allEntries = new ArrayList<>();
+	private SortType currentSort = SortType.A_TO_Z;
 
-	/**
-	 * Frames actually drawn, and rows actually built — read by the client smoke harness.
-	 *
-	 * <p>A screen is the one thing in this repo that no unit test can prove works: its init and its draw run only
-	 * when a player clicks, and a mistake in either is a crash in the middle of a frame. The harness opens it on a
-	 * real client, holds it, and reads these two numbers back, so "it renders" is a measurement rather than a
-	 * hope. A frame count of zero with a live screen means it was constructed and never drawn.
-	 */
+	private HeaderAndFooterLayout layout;
+	private EqualSpacingLayout fixedSidebarLayout;
+	private ModsList list;
+	private ModInfoPanel displayPanel;
+	private EditBox search;
+
+	/* Preserved for the client smoke harness: a screen is the one thing a unit test cannot prove works. */
 	private static volatile int framesDrawn;
 	private static volatile int rowsBuilt;
 
-	/** Frames this screen has drawn since the process started. */
-	public static int framesDrawn() {
-		return framesDrawn;
-	}
-
-	/** Rows the last build produced. */
-	public static int rowsBuilt() {
-		return rowsBuilt;
-	}
+	public static int framesDrawn() { return framesDrawn; }
+	public static int rowsBuilt() { return rowsBuilt; }
 
 	public KernelModListScreen(Screen parent) {
 		super(Component.literal("Mods"));
 		this.parent = parent;
 	}
 
-	/**
-	 * The static-factory shape a family's own mod list may be opened through.
-	 *
-	 * <p>NeoForge 26.2.0.88's mods button calls {@code ModListScreen.create(screen)} rather than constructing it,
-	 * so {@code ModsButtonRedirector} re-points that call here. The kernel's stand-in for Mod Menu's API answers
-	 * {@code ModMenuApi.createModsScreen} with it too. Nothing in the kernel calls this itself.
-	 */
+	/** The factory shape NeoForge's mods button calls, re-pointed here by ModsButtonRedirector. */
 	public static KernelModListScreen create(Screen parent) {
 		return new KernelModListScreen(parent);
 	}
 
+	/** Keeps pointer strings as their own bytecode constants so the report-pointer contract stays checkable. */
+	private static String pointer(String text) { return text; }
+
+	/** MC 26.3 moved this to Blaze3D; 26.2 still has Util.getPlatform(). Neither is compile-time safe across both. */
+	private static void openPath(Path path) {
+		try {
+			Class.forName("com.mojang.blaze3d.Blaze3D").getMethod("openPath", Path.class).invoke(null, path);
+			return;
+		} catch (Throwable ignored) { }
+		try {
+			Object platform = Class.forName("net.minecraft.util.Util").getMethod("getPlatform").invoke(null);
+			platform.getClass().getMethod("openPath", Path.class).invoke(platform, path);
+		} catch (Throwable ignored) { }
+	}
+
+	/** Display-only copy of a catalogue row. */
+	private record Display(String id, String name, String version, String authors, String description,
+			String icon, String loader, String status, ModListRows.Row row) { }
+
 	@Override
 	protected void init() {
-		int listWidth = Math.max(150, Math.min(280, this.width / 3));
-		this.search = new EditBox(this.font, PAD, SEARCH_Y, listWidth - PAD, 18, Component.literal("Search"));
-		this.search.setHint(Component.literal("Search"));
-		this.search.setResponder(this::rebuild);
-		addRenderableWidget(this.search);
+		super.init();
+		framesDrawn = 0;
+		this.layout = new HeaderAndFooterLayout(this, 8, 38);
 
-		this.list = new ModList(this.minecraft, listWidth, this.height - LIST_TOP - 34, LIST_TOP, 26, this::selectionChanged);
-		this.list.setX(0);
-		addRenderableWidget(this.list);
+		final LinearLayout footer = this.layout.addToFooter(new LinearLayout(0, 0, Orientation.HORIZONTAL));
+		footer.spacing(4).defaultCellSetting().paddingTop(5);
+		footer.addChild(Button.builder(Component.translatable("neoforge.screen.mods.button.open_folder"),
+				ignored -> openPath(net.neoforged.fml.loading.FMLPaths.MODSDIR.get())).build());
+		footer.addChild(Button.builder(CommonComponents.GUI_BACK, ignored -> this.onClose()).build());
 
-		// Fixed 100/200 px buttons overlap once the GUI is narrow (scale up on a phone). Size them by text and
-		// keep a real gap between the centred Done and the right-hand Config.
-		int buttonY = this.height - 26;
-		int configW = Math.max(70, this.font.width("Config") + 20);
-		int doneW = Math.min(200, Math.max(80, this.width / 2));
-		int doneX = this.width / 2 - doneW / 2;
-		int configX = Math.min(this.width - 6 - configW, Math.max(this.width - 10 - configW, doneX + doneW + 6));
-		this.config = addRenderableWidget(Button.builder(Component.literal("Config"), b -> openConfig())
-				.bounds(configX, buttonY, configW, 20).build());
-		addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())
-				.bounds(doneX, buttonY, doneW, 20).build());
+		final GridLayout contentBase = this.layout.addToContents(new GridLayout()).columnSpacing(-3);
+		contentBase.defaultCellSetting().alignVerticallyTop().alignHorizontallyCenter().padding(0);
+		final RowHelper helper = contentBase.createRowHelper(3);
+		final LinearLayout sidebar = helper.addChild(LinearLayout.vertical(),
+				helper.newCellSettings().paddingVertical(-INFO_PANEL_FRAME_PADDING));
+		sidebar.spacing(6).defaultCellSetting().alignVerticallyTop();
+		final LinearLayout main = helper.addChild(LinearLayout.vertical(), 2);
 
-		this.planned = KernelModConfigScreens.rows();
-		rebuild(this.search.getValue());
+		this.fixedSidebarLayout = sidebar.addChild(new EqualSpacingLayout(SIDEBAR_CONTROLS_WIDTH,
+				SIDEBAR_CONTROLS_HEIGHT, EqualSpacingLayout.Orientation.HORIZONTAL));
+		this.search = this.fixedSidebarLayout.addChild(new EditBox(this.font,
+				SIDEBAR_CONTROLS_WIDTH - SIDEBAR_SORT_BUTTON_WIDTH - 4, SIDEBAR_CONTROLS_HEIGHT,
+				Component.translatable("neoforge.screen.mods.search")));
+		this.search.setHint(Component.translatable("neoforge.screen.mods.search").withStyle(ChatFormatting.GRAY));
+		this.search.setFocused(false);
+		this.search.setCanLoseFocus(true);
+		this.search.setResponder(ignored -> this.updateModsList());
+		this.fixedSidebarLayout.addChild(CycleButton.builder(SortType::getName, this.currentSort)
+				.displayOnlyValue()
+				.withValues(SortType.values())
+				.withTooltip(sort -> Tooltip.create(sort.getHover()))
+				.create(0, 0, SIDEBAR_SORT_BUTTON_WIDTH, SIDEBAR_CONTROLS_HEIGHT,
+						Component.translatable("neoforge.screen.mods.button.sort"), (ignored, value) -> {
+							this.currentSort = value;
+							this.updateModsList();
+						}));
+		this.fixedSidebarLayout.arrangeElements();
+		this.list = sidebar.addChild(new ModsList(
+				this.layout.getContentHeight() - this.fixedSidebarLayout.getHeight() - 5));
+
+		this.displayPanel = new ModInfoPanel(INFO_PANEL_WIDTH, this.layout.getContentHeight());
+		main.addChild(this.displayPanel.getMainLayout());
+
+		this.all.clear();
+		this.allEntries.clear();
+		for (ModListRows.Row row : KernelModConfigScreens.rows()) this.all.add(toDisplay(row));
+		this.all.sort(Comparator.comparing(d -> d.name().toLowerCase(Locale.ROOT)));
+		for (Display display : this.all) this.allEntries.add(this.list.new Entry(display));
+		this.updateModsList();
+
+		this.layout.visitWidgets(this::addRenderableWidget);
+		this.repositionElements();
 	}
 
-	private void rebuild(String query) {
-		if (this.list == null) return;
-		String needle = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
-		List<ModListRows.Row> kept = needle.isEmpty() ? this.planned : ModListRows.filter(this.planned, r -> matches(r, needle));
-		List<Row> rows = new ArrayList<>();
-		for (ModListRows.Row r : kept) rows.add(new Row(r));
-		this.list.replaceEntries(rows);
-		rowsBuilt = rows.size();
-		if (!rows.isEmpty() && this.list.getSelected() == null) this.list.setSelected(rows.get(0));
-		selectionChanged();
-	}
-
-	private static boolean matches(ModListRows.Row r, String needle) {
-		ModCatalog.Entry e = r.entry();
-		// Only the whole word is the "show me the problem mods" shortcut. A substring test would make every
-		// failed row match the single letter 'b' (or 'f'), hiding the name/id/tag search behind it.
-		if (e != null && e.status() != ModCatalog.Status.OK
-				&& (needle.equals("broken") || needle.equals("failed") || needle.startsWith("!"))) {
-			// So that a player who can SEE something is wrong can also filter down to it.
-			return true;
-		}
-		return r.name().toLowerCase(Locale.ROOT).contains(needle)
-				|| r.id().toLowerCase(Locale.ROOT).contains(needle)
-				|| tagLabel(r).toLowerCase(Locale.ROOT).contains(needle);
-	}
-
-	/**
-	 * The two panels, drawn BEFORE the widgets.
-	 *
-	 * <p>{@code extractRenderState} runs after the widget pass, so a wash painted there would cover the list it is
-	 * supposed to sit behind. This screen is opened over a live world and the mod names are the whole point of it.
-	 */
-	@Override
-	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-		super.extractBackground(g, mouseX, mouseY, partialTick);
-		if (this.list == null) return;
-		g.fill(0, 0, this.list.getWidth(), this.height, PANEL);
-		g.fill(this.list.getWidth() + 1, 0, this.width, this.height, PANEL);
-	}
-
-	@Override
-	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-		super.extractRenderState(g, mouseX, mouseY, partialTick);
-		framesDrawn++;
-		g.text(this.font, trim(this.title.copy().append(Component.literal(" (" + ModCatalog.all().size() + ")")).getString(),
-				this.width - PAD * 2), PAD, 8, BRIGHT);
-		g.text(this.font, Component.literal(trim(summary(), this.width - PAD * 2)), PAD, 20, DIM);
-		ModListRows.Row selected = this.list == null || this.list.getSelected() == null
-				? null : this.list.getSelected().row;
-		if (selected != null && selected.entry() == null) group(g, selected);
-		else if (selected != null) detail(g, selected);
-	}
-
-	/** Ellipsis width comes from the font, and a too-narrow column yields an empty string instead of a negative width. */
-	private String trim(String text, int width) {
-		if (width <= 0) return "";
-		int ellipsis = this.font.width("…");
-		if (width <= ellipsis) return "";
-		if (this.font.width(text) <= width) return text;
-		return this.font.plainSubstrByWidth(text, width - ellipsis) + "…";
-	}
-
-	private int detailTop() {
-		return LIST_TOP - 8;
-	}
-
-	private int detailBottom() {
-		return this.height - BOTTOM_BAR - 6;
-	}
-
-	/**
-	 * One bounded line. Detail text is drawn AFTER the widgets, so a line below {@link #detailBottom()} would sit on
-	 * top of Config/Done -- exactly the bug a long description used to cause. Every draw goes through these two
-	 * helpers now; neither ever crosses the button strip.
-	 */
-	private int line(GuiGraphicsExtractor g, String text, int x, int y, int colour) {
-		int bottom = detailBottom();
-		if (y >= bottom) return bottom + 1;
-		g.text(this.font, Component.literal(trim(text, Math.max(20, this.width - x - 10))), x, y, colour);
-		return y + LINE_H;
-	}
-
-	private int wrapped(GuiGraphicsExtractor g, String text, int x, int y, int wrap, int colour) {
-		int bottom = detailBottom();
-		if (y >= bottom) return bottom + 1;
-		FormattedText formatted = FormattedText.of(text);
-		int lines = Math.max(1, this.font.split(formatted, wrap).size());
-		if (y + LINE_H * lines > bottom) {
-			g.text(this.font, Component.literal("... see .neobric-kernel/load-report.txt"),
-					x, Math.max(y, bottom - LINE_H), DIM);
-			return bottom + 1;
-		}
-		g.textWithWordWrap(this.font, formatted, x, y, wrap, colour);
-		return y + LINE_H * lines;
-	}
-
-	/** The pane for a heading a carried mod named as its parent: what it is called, what it says, what is under it. */
-	private void group(GuiGraphicsExtractor g, ModListRows.Row r) {
-		int x = this.list.getWidth() + 12;
-		int wrap = Math.max(80, this.width - x - 10);
-		int y = detailTop();
-		y = line(g, r.name(), x, y, BRIGHT);
-		y = wrapped(g, "Mods other mods carry inside themselves list themselves under this name; "
-				+ "it is not a mod of its own.", x, y, wrap, DIM);
-		if (!r.description().isEmpty()) wrapped(g, r.description(), x, y, wrap, BRIGHT);
-	}
-
-	/** The right-hand pane. Every line is bounded above the buttons, and reasons are named by category. */
-	private void detail(GuiGraphicsExtractor g, ModListRows.Row r) {
-		ModCatalog.Entry e = r.entry();
-		int x = this.list.getWidth() + 12;
-		int wrap = Math.max(80, this.width - x - 10);
-		// Below the header band, not level with it: the counts line is as wide as it needs to be and runs past
-		// the list column, and the first measurement of this screen had it drawn straight through the mod's name.
-		int y = detailTop();
-		y = line(g, e.name(), x, y, BRIGHT);
-		y = line(g, e.modId() + (e.version().isEmpty() ? "" : "  " + e.version()), x, y, DIM);
-		y = line(g, tagLabel(r), x, y, tagColour(r));
-		String origin = origin(r, this.selectedHasConfig);
-		if (!origin.isEmpty()) y = wrapped(g, origin, x, y, wrap, DIM);
-		if (e.status() != ModCatalog.Status.OK) {
-			// A withdrawn mod's classes are loaded and its mixins applied, so "not running" would be untrue.
-			String what = e.status() == ModCatalog.Status.FAILED
-					? "This mod did not finish loading"
-					: "Part of this mod did not run";
-			String detail = e.statusDetail().isEmpty() ? "" : " \u2014 " + e.statusDetail();
-			y = wrapped(g, what + detail, x, y, wrap, BROKEN);
-			// Why: the same findings the prompt and load-report.txt use, with a reason category and evidence kept
-			// in the report for the long tail.
-			List<CompatibilityFinding> reasons = CompatibilityFindings.all().stream()
-					.filter(f -> f.modId().equals(e.modId())).limit(3).toList();
-			for (CompatibilityFinding f : reasons) {
-				y = wrapped(g, "[" + FailureReason.of(f).label(false) + "] " + f.detail(), x, y, wrap, BROKEN);
+	/** Converts a catalogue row without losing the cross-loader facts this instance needs to show. */
+	private Display toDisplay(ModListRows.Row row) {
+		ModCatalog.Entry entry = row.entry();
+		String name = row.name();
+		String id = row.id();
+		String version = entry == null ? "" : entry.version();
+		String authors = entry == null ? "" : String.join(", ", entry.authors());
+		String description = entry == null ? row.description() : entry.description();
+		String icon = entry == null ? "" : entry.iconPath();
+		String loader = tagLabel(row);
+		if (entry != null && row.kind() == ModListRows.Kind.MOD && !entry.installed()) loader += " (carried)";
+		String status = "";
+		if (entry != null && entry.status() != ModCatalog.Status.OK) {
+			status = entry.status() == ModCatalog.Status.FAILED
+					? "This mod did not finish loading" : "Part of this mod did not run";
+			if (!entry.statusDetail().isEmpty()) status += " \u2014 " + entry.statusDetail();
+			for (CompatibilityFinding f : CompatibilityFindings.all().stream()
+					.filter(f -> f.modId().equals(entry.modId())).limit(3).toList()) {
+				status += "\n[" + FailureReason.of(f).label(false) + "] " + f.detail();
 			}
-			y = line(g, "see .neobric-kernel/load-report.txt", x, y, DIM);
+			if (!status.isEmpty()) status += "\n" + pointer("see .neobric-kernel/load-report.txt");
 		}
-		List<CompatibilityFinding> notes = CompatibilityFindings.suspected().stream()
-				.filter(f -> f.modId().equals(e.modId())).toList();
-		for (int i = 0; i < Math.min(notes.size(), SUSPECTED_NOTES); i++) {
-			CompatibilityFinding f = notes.get(i);
-			y = wrapped(g, "possibly (not confirmed): " + f.feature() + " \u2014 " + f.detail(),
-					x, y, wrap, DIM);
+		int suspected = (int) CompatibilityFindings.suspected().stream()
+				.filter(f -> entry != null && f.modId().equals(entry.modId())).count();
+		if (suspected > 0) status += "\npossibly (not confirmed): " + suspected
+				+ pointer(" more in .neobric-kernel/compatibility-report.json");
+		String origin = origin(row);
+		if (!origin.isEmpty()) description = origin + "\n\n" + description;
+		int unattributed = CompatibilityFindings.unattributed().size();
+		if (row.game() && unattributed > 0) {
+			status += "\n" + pointer(unattributed + " not tied to one mod (see .neobric-kernel/load-report.txt)");
 		}
-		if (notes.size() > SUSPECTED_NOTES) {
-			y = line(g, "and " + (notes.size() - SUSPECTED_NOTES)
-					+ " more in .neobric-kernel/compatibility-report.json", x, y, DIM);
-		}
-		if (!e.authors().isEmpty()) y = line(g, "by " + String.join(", ", e.authors()), x, y, DIM);
-		if (!e.jar().isEmpty()) y = line(g, e.jar(), x, y, DIM);
-		if (!e.description().isEmpty()) y = wrapped(g, e.description(), x, y, wrap, BRIGHT);
-		int bundled = ModCatalog.bundledBy(e.modId()).size();
-		if (bundled > 0) y = line(g, "bundles " + bundled + " jar(s)", x, y, DIM);
-		if (this.config != null && this.config.visible && y < detailBottom()) {
-			line(g, "double-click to configure", x, detailBottom() - LINE_H, DIM);
-		}
+		return new Display(id, name, version, authors, description, icon, loader, status, row);
 	}
 
-	/**
-	 * Why a row that is not a jar in {@code mods/} is listed, or empty for one that is. A carried mod is listed either for
-	 * settings of its own or, with none, because a carried mod that has some names it as the mod it belongs under; which
-	 * one is said by whether it has a config screen ({@code hasConfig}), not assumed.
-	 */
-	static String origin(ModListRows.Row r, boolean hasConfig) {
-		if (r.game()) return "The game itself.";
-		if (r.kind() == ModListRows.Kind.PLATFORM) return "Part of " + label(r.family()) + " itself, not a jar in mods/.";
-		ModCatalog.Entry e = r.entry();
-		if (e == null || e.installed()) return "";
-		// "?" is the catalogue's "more than one mod carries it", which is not a mod id a player could look for.
-		String by = e.bundledBy();
-		ModCatalog.Entry carrier = null;
-		for (ModCatalog.Entry c : ModCatalog.all()) if (c.modId().equals(by)) carrier = c;
-		String where = carrier != null ? "Carried inside " + carrier.name() : "Carried inside other mods";
-		return where + (hasConfig ? "; listed because it has settings of its own."
-				: "; it has no settings of its own, and is listed because a carried mod with settings names it as the mod "
-						+ "it belongs under.");
+	private static String origin(ModListRows.Row row) {
+		if (row.game()) return "The game itself.";
+		if (row.kind() == ModListRows.Kind.PLATFORM) return "Part of " + row.family().displayName() + " itself.";
+		ModCatalog.Entry entry = row.entry();
+		if (entry == null || entry.installed()) return "";
+		return "Carried inside " + (entry.bundledBy().isEmpty() ? "other mods" : entry.bundledBy())
+				+ "; " + entry.loaderName() + ".";
 	}
 
-	/**
-	 * Shows the Config button only when the selected mod's own ecosystem has a factory registered for it.
-	 *
-	 * <p>Asked on selection, not per frame: the answer needs a registry lookup in one of three places, and a
-	 * button that dims and brightens as the highlight moves is worth one lookup per move, not sixty per second.
-	 */
-	private void selectionChanged() {
-		if (this.config == null) return;
-		Row row = this.list == null ? null : this.list.getSelected();
-		this.selectedHasConfig = row != null && KernelModConfigScreens.has(row.row);
-		this.config.visible = this.selectedHasConfig;
-	}
-
-	private void openConfig() {
-		Row row = this.list == null ? null : this.list.getSelected();
-		if (row == null) return;
-		Screen screen = KernelModConfigScreens.open(row.row, this);
-		// Null here means the factory changed its mind between the probe and the press, or threw. Staying put is
-		// the only sane answer: setScreen(null) would drop the player into the world with the menu gone.
-		if (screen != null) this.minecraft.gui.setScreen(screen);
-	}
-
-	private static String summary() {
-		int refused = ModCatalog.refusedCount();
-		String counts = ModCatalog.count(Ecosystem.FABRIC) + " Fabric   "
-				+ ModCatalog.count(Ecosystem.NEOFORGE) + " NeoForge"
-				+ (refused == 0 ? "" : "   " + refused + " refused");
-		int broken = ModCatalog.failures().size();
-		// "did not finish loading", never "not running": a withdrawn mod's classes ARE loaded and its mixins ARE
-		// applied. Telling a player it is absent sends them to reinstall something that is already there.
-		String summary = broken == 0 ? counts : counts + "   \u00a7c" + broken + " did not finish loading";
-		// Confirmed losses no row can carry -- the kernel's own, or a config no single mod claims. The prompt that
-		// sent the player here counted them, so the screen has to say they exist and where they are written.
-		int unowned = CompatibilityFindings.unattributed().size();
-		return unowned == 0 ? summary
-				: summary + "   \u00a7c" + unowned + " not tied to one mod (see .neobric-kernel/load-report.txt)";
-	}
-
-	private static String label(Ecosystem ecosystem) {
-		return switch (ecosystem) {
-			case FABRIC -> "Fabric";
-			case NEOFORGE -> "NeoForge";
-		};
-	}
-
-	private static int tag(Ecosystem ecosystem) {
-		return switch (ecosystem) {
-			case FABRIC -> TAG_FABRIC;
-			case NEOFORGE -> TAG_NEOFORGE;
-		};
-	}
-
-	/** Whether {@code r} is the row of a jar Neobric refused: no family, shown under the loader it was built for. */
-	private static boolean refusedRow(ModListRows.Row r) {
-		return r.family() == null && r.entry() != null && r.entry().refused();
-	}
-
-	/**
-	 * A row's second line: the loader it came from; "Game" for the game, "Group" for a heading, and for a refused jar
-	 * the loader it was built for (MinecraftForge).
-	 */
-	private static String tagLabel(ModListRows.Row r) {
-		if (r.game()) return "Game";
-		if (refusedRow(r)) return r.entry().loaderName();
-		if (r.family() == null) return "Group";
-		return label(r.family());
-	}
-
-	private static int tagColour(ModListRows.Row r) {
-		if (refusedRow(r)) return TAG_REFUSED;
-		return r.family() == null ? BRIGHT : tag(r.family());
+	@Override
+	protected void repositionElements() {
+		this.displayPanel.updateHeight(this.layout.getContentHeight());
+		this.list.updateSizeAndPosition(SIDEBAR_MODS_LIST_WIDTH,
+				this.layout.getContentHeight() - this.fixedSidebarLayout.getHeight() - 5, 0);
+		this.displayPanel.getMainLayout().arrangeElements();
+		this.layout.arrangeElements();
+		this.list.setScrollAmount(this.list.scrollAmount());
 	}
 
 	@Override
 	public void onClose() {
+		final TextureManager textures = this.minecraft.getTextureManager();
+		for (ModsList.Entry entry : this.allEntries) if (entry.iconData != null) textures.release(entry.iconData.sprite());
+		this.displayPanel.close();
 		this.minecraft.gui.setScreen(this.parent);
 	}
 
-	/** The scrolling list. Vanilla's widget, so scrolling, selection and keyboard navigation are not reinvented. */
-	private static final class ModList extends ObjectSelectionList<Row> {
-		private final Runnable selected;
+	private void updateModsList() {
+		if (this.list == null) return;
+		final List<ModsList.Entry> entries = new ArrayList<>(this.allEntries);
+		this.currentSort.sort(entries);
+		final String filter = this.search.getValue().toLowerCase(Locale.ROOT);
+		if (!filter.isEmpty()) entries.removeIf(e -> !e.display.name().toLowerCase(Locale.ROOT).contains(filter));
+		final ModsList.Entry selected = this.list.getSelected();
+		this.list.replaceEntries(entries);
+		rowsBuilt = entries.size();
+		if (entries.contains(selected)) this.list.setSelected(selected);
+		else if (entries.size() == 1) this.list.setSelected(entries.getFirst());
+	}
 
-		ModList(Minecraft minecraft, int width, int height, int y, int entryHeight, Runnable selected) {
-			super(minecraft, width, height, y, entryHeight);
-			this.selected = selected;
+	@Override
+	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+		framesDrawn++;
+	}
+
+	private record ImageData(Identifier sprite, int width, int height) { }
+
+	/** Best-effort icon lookup; a mod without a reachable icon simply has none, as on NeoForge. */
+	private void openConfig(ModListRows.Row row) {
+		Screen screen = KernelModConfigScreens.open(row, this);
+		if (screen != null) this.minecraft.gui.setScreen(screen);
+	}
+
+	private ImageData loadImage(String type, String modId, String path) {
+		if (path == null || path.isBlank()) return null;
+		List<Identifier> candidates = new ArrayList<>();
+		try {
+			if (path.startsWith("assets/")) {
+				String rest = path.substring("assets/".length());
+				int slash = rest.indexOf('/');
+				if (slash > 0) candidates.add(Identifier.fromNamespaceAndPath(rest.substring(0, slash), rest.substring(slash + 1)));
+			}
+			candidates.add(Identifier.fromNamespaceAndPath(modId, path));
+			String base = path.substring(path.lastIndexOf('/') + 1);
+			candidates.add(Identifier.fromNamespaceAndPath(modId, base));
+			candidates.add(Identifier.fromNamespaceAndPath(modId, "icon.png"));
+		} catch (RuntimeException badPath) {
+			return null;
+		}
+		Identifier found = null;
+		InputStream stream = null;
+		for (Identifier id : candidates) {
+			Optional<Resource> probe = this.minecraft.getResourceManager().getResource(id);
+			if (probe.isPresent()) { found = id; try { stream = probe.get().open(); } catch (IOException e) { stream = null; } break; }
+		}
+		if (stream == null) return null;
+		final NativeImage image;
+		try {
+			image = NativeImage.read(stream);
+		} catch (IOException e) {
+			return null;
+		}
+		TextureManager textures = this.minecraft.getTextureManager();
+		Identifier sprite = Identifier.fromNamespaceAndPath("neobric", "mod/" + type + "/" + modId);
+		textures.register(sprite, new DynamicTexture(sprite::toString, image));
+		return new ImageData(sprite, image.getWidth(), image.getHeight());
+	}
+
+	private final class ModsList extends ObjectSelectionList<ModsList.Entry> {
+		ModsList(int height) {
+			super(KernelModListScreen.this.minecraft, SIDEBAR_MODS_LIST_WIDTH, height, 0, ICON_SIZE + 4);
 		}
 
-		/**
-		 * Every way the selection moves comes through here -- a click, and the arrow keys and Tab, which vanilla's
-		 * focus handling turns into {@code setFocused(entry)} and that into this. The Config button follows the
-		 * selection only if it is told here: told from the click alone, it showed the previous row's answer after
-		 * every key press, hidden on a mod with settings and pressable on one without. gate-m56 drives the click and the
-		 * arrow keys through the game's own input handlers; Tab reaches here by the same vanilla path but nothing drives it.
-		 */
-		@Override
-		public void setSelected(Row row) {
-			super.setSelected(row);
-			this.selected.run();
+		@Override public void clearEntries() { super.clearEntries(); this.setSelected(null); }
+
+		@Override public int getRowLeft() { return this.getX() + 3; }
+
+		@Override public int getRowWidth() {
+			int width = this.getWidth() - 6;
+			if (this.scrollable()) width -= this.scrollbarWidth();
+			return width;
 		}
 
-		/**
-		 * Vanilla centres a fixed-width row inside the list, which for a narrow column puts the row's left edge
-		 * at a NEGATIVE x — the first measurement of this screen showed every mod name with its first few
-		 * characters cut off the left of the window. The rows are this column.
-		 */
-		@Override
-		public int getRowWidth() {
-			return getWidth() - PAD * 2;
+		@Override protected int scrollBarX() { return this.getRight() - this.scrollbarWidth(); }
+
+		@Override public void setSelected(ModsList.Entry selected) {
+			super.setSelected(selected);
+			KernelModListScreen.this.displayPanel.updateSelected(selected);
+		}
+
+		final class Entry extends ObjectSelectionList.Entry<ModsList.Entry> {
+			final Display display;
+			final ModListRows.Row row;
+			final ImageData iconData;
+
+			Entry(Display display) {
+				this.display = display;
+				this.row = display.row();
+				this.iconData = KernelModListScreen.this.loadImage("icon", display.id(), display.icon());
+			}
+
+			@Override public Component getNarration() {
+				return Component.literal(this.display.name() + ", " + this.display.version());
+			}
+
+			@Override
+			public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubled) {
+				KernelModListScreen.this.list.setSelected(this);
+				if (doubled) KernelModListScreen.this.openConfig(this.row);
+				return true;
+			}
+
+			@Override
+			public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float a) {
+				int left = this.getContentX();
+				int top = this.getContentY();
+				int textLeft = left + 2;
+				if (this.iconData != null) {
+					graphics.blit(this.iconData.sprite(), left, top, left + ICON_SIZE, top + ICON_SIZE,
+							0.0F, 1.0F, 0.0F, 1.0F);
+					textLeft += ICON_SIZE + 4;
+				}
+				int maxWidth = ModsList.this.getRowWidth() - textLeft + left - 4;
+				top += 4;
+				final Language language = Language.getInstance();
+				graphics.text(KernelModListScreen.this.font,
+						language.getVisualOrder(KernelModListScreen.this.font.ellipsize(Component.literal(this.display.name()), maxWidth)),
+						textLeft, top, 0xFFFFFFFF);
+				top += KernelModListScreen.this.font.lineHeight;
+				graphics.text(KernelModListScreen.this.font,
+						language.getVisualOrder(KernelModListScreen.this.font.ellipsize(Component.literal(this.display.version()), maxWidth)),
+						textLeft, top, 0xFF000000 + TextColor.GRAY.getValue());
+			}
 		}
 	}
 
-	/**
-	 * One row: a mod's name, and under it the loader it came from — which is the half no vanilla row has. A mod listed
-	 * under the parent it names is drawn indented beneath it.
-	 */
-	private final class Row extends ObjectSelectionList.Entry<Row> {
-		private final ModListRows.Row row;
+	private final class ModInfoPanel implements Closeable {
+		private final int width;
+		private final LinearLayout mainLayout;
+		private final FrameLayout contentFrame;
+		private final LinearLayout contentLayout;
+		private final ResizableTextureImageWidget bannerWidget;
+		private final MultiLineTextWidget displayNameWidget;
+		private final MultiLineTextWidget idAndVersionWidget;
+		private final MultiLineTextWidget loaderWidget;
+		private final MultiLineTextWidget licenseWidget;
+		private final MultiLineTextWidget authorsWidget;
+		private final MultiLineTextWidget descriptionWidget;
+		private final SolidColorWidget separator;
+		private final Button homepageButton;
+		private final Button issuesButton;
+		private final Button configButton;
+		private final ImageWidget squirr;
+		private final BackgroundWithPipingWidget background;
+		private final ScrollableLayout scrollable;
+		private ModsList.Entry selected;
 
-		Row(ModListRows.Row row) {
-			this.row = row;
+		ModInfoPanel(int width, int height) {
+			this.width = width;
+			this.mainLayout = LinearLayout.vertical();
+			this.mainLayout.defaultCellSetting().alignHorizontallyCenter();
+			this.contentFrame = this.mainLayout.addChild(new FrameLayout(width, height - BUTTON_PANEL_HEIGHT));
+			this.contentLayout = new LinearLayout(0, 0, Orientation.VERTICAL);
+			this.contentLayout.addChild(SpacerElement.width(width));
+
+			this.bannerWidget = this.contentLayout.addChild(new ResizableTextureImageWidget(0, 0, 0, 0,
+					MissingTextureAtlasSprite.getLocation(), 0, 0),
+					this.contentLayout.newCellSettings().paddingTop(INFO_PANEL_FRAME_PADDING).alignHorizontallyCenter());
+			this.bannerWidget.visible = false;
+			this.contentLayout.addChild(SpacerElement.height(MAIN_PADDING));
+
+			this.displayNameWidget = buildTextWidget(this.contentLayout).setCentered(true);
+			this.displayNameWidget.setComponentClickHandler(null);
+			this.idAndVersionWidget = buildTextWidget(this.contentLayout).setCentered(true);
+			this.loaderWidget = buildTextWidget(this.contentLayout);
+			this.contentLayout.addChild(SpacerElement.height(MAIN_PADDING));
+			this.licenseWidget = buildTextWidget(this.contentLayout);
+			this.authorsWidget = buildTextWidget(this.contentLayout);
+			this.separator = this.contentLayout.addChild(
+					new SolidColorWidget(width - 8, 1).setColor(ARGB.opaque(TextColor.GRAY.getValue())).calculateShadow(),
+					this.contentLayout.newCellSettings().paddingVertical(MAIN_PADDING).alignHorizontallyCenter());
+			this.descriptionWidget = buildTextWidget(this.contentLayout);
+
+			this.background = this.contentFrame.addChild(new BackgroundWithPipingWidget(KernelModListScreen.this.minecraft,
+					0, 0, INFO_PANEL_WIDTH + INFO_PANEL_FRAME_PADDING * 2,
+					height - BUTTON_PANEL_HEIGHT + INFO_PANEL_FRAME_PADDING * 2),
+					this.contentFrame.newChildLayoutSettings().padding(-INFO_PANEL_FRAME_PADDING));
+			this.scrollable = this.contentFrame.addChild(new ScrollableLayout(KernelModListScreen.this.minecraft,
+					this.contentLayout, height - BUTTON_PANEL_HEIGHT),
+					this.contentFrame.newChildLayoutSettings().alignVerticallyTop());
+			this.squirr = this.contentFrame.addChild(ImageWidget.texture(32, 30,
+					Identifier.fromNamespaceAndPath("neoforge", "textures/gui/bigsquirr.png"), 32, 30),
+					this.contentFrame.newChildLayoutSettings().alignVerticallyBottom().alignHorizontallyRight()
+							.paddingRight(16).paddingBottom(-1));
+			this.squirr.visible = false;
+
+			EqualSpacingLayout buttons = this.mainLayout.addChild(
+					new EqualSpacingLayout(width, BUTTON_PANEL_HEIGHT, EqualSpacingLayout.Orientation.HORIZONTAL));
+			buttons.defaultChildLayoutSetting().alignVerticallyBottom().paddingHorizontal(-INFO_PANEL_FRAME_PADDING);
+			int buttonWidth = width / 3 - 1;
+			this.homepageButton = buttons.addChild(Button.builder(
+					Component.translatable("neoforge.screen.mods.button.homepage"), ignored -> { }).size(buttonWidth, Button.DEFAULT_HEIGHT).build());
+			this.issuesButton = buttons.addChild(Button.builder(
+					Component.translatable("neoforge.screen.mods.button.issues"), ignored -> { }).size(buttonWidth, Button.DEFAULT_HEIGHT).build());
+			this.configButton = buttons.addChild(Button.builder(
+					Component.translatable("neoforge.screen.mods.button.config"), ignored -> this.openConfig())
+					.size(buttonWidth, Button.DEFAULT_HEIGHT).build());
+			this.reset();
 		}
 
-		@Override
-		public void extractContent(GuiGraphicsExtractor g, int mouseX, int mouseY, boolean hovered,
-				float partialTick) {
-			int indent = this.row.depth() * INDENT;
-			int x = getContentX() + indent;
-			int y = getContentY();
-			int width = getContentWidth() - indent;
-			if (KernelModListScreen.this.list.getSelected() == this) {
-				g.fill(x - 2, y - 2, x + width + 2, y + getContentHeight() + 1, SELECTED);
+		private MultiLineTextWidget buildTextWidget(LinearLayout layout) {
+			MultiLineTextWidget widget = layout.addChild(FocusableTextWidget.builder(Component.empty(),
+					KernelModListScreen.this.font, 2).alwaysShowBorder(false)
+					.backgroundFill(FocusableTextWidget.BackgroundFill.NEVER).maxWidth(this.width).build()
+					.setCentered(false));
+			widget.setComponentClickHandler(this::handleClickEvent);
+			return widget;
+		}
+
+		private void handleClickEvent(Style style) {
+			ClickEvent event = style.getClickEvent();
+			if (event instanceof ClickEvent.CopyToClipboard(String value)) {
+				KernelModListScreen.this.minecraft.keyboardHandler.setClipboard(value);
 			}
-			ModCatalog.Entry entry = this.row.entry();
-			boolean broken = entry != null && entry.status() != ModCatalog.Status.OK;
-			String name = broken ? BROKEN_MARK + this.row.name() : this.row.name();
-			g.text(KernelModListScreen.this.font, trim(name, width), x, y, broken ? BROKEN : BRIGHT);
-			String second = tagLabel(this.row);
-			if (entry != null && this.row.kind() == ModListRows.Kind.MOD && !entry.installed()) second += "  (carried)";
-			g.text(KernelModListScreen.this.font, trim(second, width), x, y + 11, tagColour(this.row));
 		}
 
-		/** Names are arbitrary user data and the column is narrow; an ellipsis beats drawing over the next pane. */
-		private String trim(String text, int width) {
-			return KernelModListScreen.this.trim(text, width);
+		LinearLayout getMainLayout() { return this.mainLayout; }
+
+		void updateHeight(int height) {
+			int infoHeight = height - BUTTON_PANEL_HEIGHT;
+			this.contentFrame.setMinHeight(infoHeight);
+			this.background.setHeight(infoHeight);
+			this.scrollable.setMaxHeight(infoHeight);
 		}
 
-		@Override
-		public Component getNarration() {
-			return Component.literal(this.row.name() + ", " + tagLabel(this.row));
+		void updateSelected(ModsList.Entry entry) {
+			if (entry == this.selected) return;
+			this.selected = entry;
+			this.update();
+			this.mainLayout.arrangeElements();
+			KernelModListScreen.this.layout.arrangeElements();
+			KernelModListScreen.this.repositionElements();
 		}
 
-		/**
-		 * Select on a click, open the config on a double click.
-		 *
-		 * <p>The Config button is still there and is still what says whether a mod HAS one; this is the shortcut
-		 * for the mod already under the cursor. A double click on a mod with no config does nothing rather than
-		 * flashing an empty screen — {@code openConfig} already returns without a screen in that case, and a mod
-		 * with no settings to change is the ordinary case, not an error worth reporting.
-		 */
-		@Override
-		public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubled) {
-			// setSelected tells the screen, which shows or hides the Config button.
-			KernelModListScreen.this.list.setSelected(this);
-			if (doubled) KernelModListScreen.this.openConfig();
-			return true;
+		private void reset() {
+			hide(this.displayNameWidget);
+			hide(this.idAndVersionWidget);
+			hide(this.loaderWidget);
+			hide(this.licenseWidget);
+			hide(this.authorsWidget);
+			hide(this.descriptionWidget);
+			this.separator.visible = false;
+			this.homepageButton.active = false;
+			this.issuesButton.active = false;
+			this.configButton.active = false;
 		}
+
+		private static void hide(AbstractStringWidget widget) {
+			widget.setMessage(Component.empty());
+			widget.visible = false;
+			widget.setHeight(0);
+		}
+
+		private void update() {
+			this.reset();
+			if (this.selected == null) return;
+			Display display = this.selected.display;
+			this.displayNameWidget.setMessage(Component.literal(display.name()));
+			this.displayNameWidget.visible = true;
+			this.idAndVersionWidget.setMessage(Component.translatable("neoforge.screen.mods.info.subtitle",
+					Component.literal(display.id()).withStyle(style -> style.withItalic(true)
+							.withHoverEvent(new HoverEvent.ShowText(Component.translatable("neoforge.screen.mods.info.subtitle.modid.click")))
+							.withClickEvent(new ClickEvent.CopyToClipboard(display.id()))),
+					Component.literal(display.version()).withStyle(style -> style
+							.withHoverEvent(new HoverEvent.ShowText(Component.translatable("neoforge.screen.mods.info.subtitle.version.click")))
+							.withClickEvent(new ClickEvent.CopyToClipboard(display.version()))))
+					.withStyle(ChatFormatting.GRAY));
+			this.idAndVersionWidget.visible = true;
+			if (!display.loader().isEmpty()) {
+				this.loaderWidget.setMessage(Component.translatable("neoforge.screen.mods.info.authors",
+						Component.literal(display.loader()).withStyle(ChatFormatting.WHITE))
+						.withStyle(ChatFormatting.GRAY).withStyle(style -> style.withBold(true)));
+				this.loaderWidget.visible = true;
+			}
+			if (!display.authors().isEmpty()) {
+				this.authorsWidget.setMessage(Component.translatable("neoforge.screen.mods.info.authors",
+						Component.literal(display.authors()).withStyle(ChatFormatting.WHITE))
+						.withStyle(ChatFormatting.GRAY).withStyle(style -> style.withBold(true)));
+				this.authorsWidget.visible = true;
+			}
+			this.licenseWidget.setMessage(Component.literal(display.status()).withStyle(ChatFormatting.RED));
+			this.licenseWidget.visible = !display.status().isEmpty();
+			String description = display.description();
+			if (!description.isEmpty() && !description.equals("MISSING DESCRIPTION")) {
+				this.separator.visible = true;
+				this.descriptionWidget.setMessage(Component.literal(description));
+				this.descriptionWidget.visible = true;
+			}
+			this.configButton.active = KernelModConfigScreens.has(this.selected.row);
+		}
+
+		private void openConfig() {
+			if (this.selected == null) return;
+			KernelModListScreen.this.openConfig(this.selected.row);
+		}
+
+		@Override public void close() { this.reset(); }
+	}
+
+
+	private static String tagLabel(ModListRows.Row row) {
+		if (row.game()) return "Game";
+		if (row.family() == null) {
+			ModCatalog.Entry entry = row.entry();
+			return entry != null && entry.refused() ? entry.loaderName() : "Group";
+		}
+		return row.family().displayName();
+	}
+
+	private enum SortType {
+		A_TO_Z("neoforge.screen.mods.sort.a_to_z", list -> list.sort(Comparator.comparing(
+				e -> e.display.name().toLowerCase(Locale.ROOT)))),
+		Z_TO_A("neoforge.screen.mods.sort.z_to_a", list -> list.sort(Comparator.comparing(
+				(ModsList.Entry e) -> e.display.name().toLowerCase(Locale.ROOT)).reversed()));
+
+		private final String key;
+		private final Consumer<List<ModsList.Entry>> sorter;
+
+		SortType(String key, Consumer<List<ModsList.Entry>> sorter) { this.key = key; this.sorter = sorter; }
+
+		Component getName() { return Component.translatable(this.key); }
+		Component getHover() { return Component.translatable(this.key + ".hover"); }
+		void sort(List<ModsList.Entry> list) { this.sorter.accept(list); }
 	}
 }
