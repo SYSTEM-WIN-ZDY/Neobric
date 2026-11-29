@@ -30,7 +30,7 @@ class DevelopmentWorkflowTest(unittest.TestCase):
         java = re.search(r'static String stamp\(\) \{\s*return (.*?);', dev.PINS_JAVA.read_text(encoding='utf-8'), re.S)
         self.assertEqual(['MINECRAFT', 'NEOFORGE', 'NFRT', 'NFRT_RESULT'], re.findall(r'\b([A-Z_]+)\b', java.group(1)))
         # NeoForge's patched game and the NeoForge carrier carry the stamps, as DevPrepare stages them.
-        self.assertEqual(('neoforge-patched/patched-mc-neoforge-26.2.jar.pins', 'neoforge-runtime/neoforge-runtime.jar.pins'),
+        self.assertEqual(('neoforge-patched/patched-mc-neoforge-' + dev.MC_VERSION + '.jar.pins', 'neoforge-runtime/neoforge-runtime.jar.pins'),
                          dev.STAMPED_FILES)
         self.assertTrue(set(dev.STAMPED_FILES) <= set(dev.STAGED_FILES))
         stage = self.root / 'run'
@@ -209,7 +209,7 @@ class DevelopmentWorkflowTest(unittest.TestCase):
     def launch_fixture(self, with_runtime=True, root=None):
         root = root or self.root
         mc, stage = root / 'Minecraft With Spaces', root / 'stage/run'
-        version = mc / 'versions/26.2/26.2.json'
+        version = mc / ('versions/' + dev.MC_VERSION + '/' + dev.MC_VERSION + '.json')
         version.parent.mkdir(parents=True)
         version.write_text(json.dumps({'assetIndex': {'id': '32'}, 'libraries': []}))
         boot = root / 'kernel.jar'
@@ -236,7 +236,7 @@ class DevelopmentWorkflowTest(unittest.TestCase):
         # The vanilla reference travels in its own flag, so a launcher's last-value-wins dedup cannot replace the game.
         for argv in (win, mac, linux):
             self.assertEqual(1, argv.count('--gameJar'))
-            self.assertEqual(str(stage / 'vanilla-reference/vanilla-reference-26.2.jar'), argv[argv.index('--nativeReference')+1])
+            self.assertEqual(str(stage / 'vanilla-reference/vanilla-reference-' + dev.MC_VERSION + '.jar'), argv[argv.index('--nativeReference')+1])
             self.assertLess(argv.index('--nativeReference'), argv.index('--'))
         self.assertNotIn('-XstartOnFirstThread', win)
         self.assertNotIn('-XstartOnFirstThread', linux)
@@ -254,7 +254,7 @@ class DevelopmentWorkflowTest(unittest.TestCase):
             (stage / retired).write_bytes(b'retired')
         with patch.dict(os.environ, {}, clear=True):
             argv = dev.launch_arguments('server', info, mc, stage, self.root, self.root, pathsep=';')
-        self.assertEqual(str(stage / 'neoforge-patched/patched-mc-neoforge-26.2.jar'), argv[argv.index('--gameJar')+1])
+        self.assertEqual(str(stage / 'neoforge-patched/patched-mc-neoforge-' + dev.MC_VERSION + '.jar'), argv[argv.index('--gameJar')+1])
         self.assertEqual(1, argv.count('--runtimeJar'))
         self.assertEqual(str(stage / 'neoforge-runtime/neoforge-runtime.jar'), argv[argv.index('--runtimeJar')+1])
         self.assertFalse([a for a in argv if any(f'/{d}/' in a for d in ('merged-base', 'forge-runtime', 'forge-patched'))],
@@ -360,7 +360,7 @@ class DevelopmentWorkflowTest(unittest.TestCase):
 
     def test_missing_library_is_named_before_launch(self):
         info, mc, stage = self.launch_fixture()
-        version = mc / 'versions/26.2/26.2.json'
+        version = mc / ('versions/' + dev.MC_VERSION + '/' + dev.MC_VERSION + '.json')
         metadata = json.loads(version.read_text())
         metadata['libraries'] = [{'downloads': {'artifact': {'path': 'missing/library.jar'}}}]
         version.write_text(json.dumps(metadata))
@@ -422,7 +422,7 @@ class DevelopmentWorkflowTest(unittest.TestCase):
             subprocess.run([str(bin_dir / ('jar' + suffix)), '--create', '--file', str(jar), '-C',
                             str(java.parent / 'classes'), '.'], check=True)
 
-        library(stage / 'neoforge-patched/patched-mc-neoforge-26.2.jar', 'net.minecraft.Game')
+        library(stage / 'neoforge-patched/patched-mc-neoforge-' + dev.MC_VERSION + '.jar', 'net.minecraft.Game')
         library(stage / 'neoforge-runtime/neoforge-runtime.jar', 'net.neoforged.Carrier')
         mixin = work / 'sponge-mixin-0.17.jar'
         library(mixin, 'org.spongepowered.Plugin')

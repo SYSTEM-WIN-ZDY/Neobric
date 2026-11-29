@@ -114,8 +114,7 @@ public final class CompatibilityDecision {
 		// The window is a separate process: what matters is whether THAT process can draw. A macOS client keeps AWT
 		// headless in the game's own JVM on purpose (MacAwtBootstrap) and the forked window still draws; reading the
 		// game's flag here refused every macOS launch with a required loss without ever asking.
-		boolean display = isClient && (!java.awt.GraphicsEnvironment.isHeadless()
-				|| net.neobric.kernel.boot.MacAwtBootstrap.usesHeadlessFonts());
+		boolean display = isClient && AwtProbe.canShowWindow();
 		return decide(findings, policy(), display, isClient,
 				DependencyDialog.takeHeld(), new Windows() {
 					@Override public Integer confirm(DependencyReport.Confirmation confirmation) {

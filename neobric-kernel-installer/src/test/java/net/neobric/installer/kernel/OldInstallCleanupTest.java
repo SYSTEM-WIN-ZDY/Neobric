@@ -45,7 +45,6 @@ public final class OldInstallCleanupTest {
 
 	/** Old libraries no profile names: removed. */
 	private static final List<String> ORPHANS = List.of(
-			"net/forbric/forbric-loader/0.3.1-beta2/forbric-loader-0.3.1-beta2.jar",
 			"net/neobric/neoforge-runtime/26.2/neoforge-runtime-26.2.jar",
 			"net/neobric/patched-mc-merged/26.2/patched-mc-merged-26.2.jar",
 			"net/neobric/forge-runtime/26.2/forge-runtime-26.2.jar",
@@ -56,7 +55,8 @@ public final class OldInstallCleanupTest {
 	private static final List<String> NAMED_OLD = List.of(
 			"net/neobric/neobric-kernel/0.3.1-beta2/neobric-kernel-0.3.1-beta2.jar",
 			"net/neobric/patched-mc-merged/26.2-65.0.1-26.2.0.93/patched-mc-merged-26.2-65.0.1-26.2.0.93.jar",
-			"net/forbric/forbricruntime/0.3.1-beta2/forbricruntime-0.3.1-beta2.jar");
+			"net/forbric/forbricruntime/0.3.1-beta2/forbricruntime-0.3.1-beta2.jar",
+			"net/forbric/forbric-loader/0.3.1-beta2/forbric-loader-0.3.1-beta2.jar");
 	/** Not Neobric's: never touched, named or not. */
 	private static final List<String> OTHER_GROUPS = List.of(
 			"org/ow2/asm/asm/9.9.1/asm-9.9.1.jar", "net/other/thing/1.0/thing-1.0.jar", "net/neobricx/fake/1/fake-1.jar");
@@ -755,7 +755,8 @@ public final class OldInstallCleanupTest {
 		write(mc.resolve("versions/26.2/26.2.json"), "{\"id\":\"26.2\",\"libraries\":[{\"name\":\"com.mojang:brigadier:1.0\"}]}");
 		write(mc.resolve("versions/keep-old/keep-old.json"), "{\"id\":\"keep-old\",\"inheritsFrom\":\"old-parent\","
 				+ "\"arguments\":{\"game\":[\"--gameJar\",\"${library_directory}/" + NAMED_OLD.get(1) + "\"]},"
-				+ "\"libraries\":[{\"name\":\"net.neobric:neobric-kernel:0.3.1-beta2\"}]}");
+				+ "\"libraries\":[{\"name\":\"net.neobric:neobric-kernel:0.3.1-beta2\"},"
+				+ "{\"name\":\"net.forbric:forbric-loader:0.3.1-beta2\"}]}");
 		write(mc.resolve("versions/old-parent/old-parent.json"), "{\"id\":\"old-parent\",\"libraries\":[{\"name\":"
 				+ "\"x\",\"downloads\":{\"artifact\":{\"path\":\"" + NAMED_OLD.get(2) + "\"}}}]}");
 

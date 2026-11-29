@@ -71,7 +71,7 @@ jobs:
           if-no-files-found: error
 
   # The same unit suite with the game files present, so the tests the boot-only job has to skip run here.
-  # tools/dev.py prepare downloads Minecraft 26.2 from Mojang and NeoForge's artifacts from its maven, and builds
+  # tools/dev.py prepare downloads Minecraft 26.3 from Mojang and NeoForge's artifacts from its maven, and builds
   # NeoForge's patched game, the NeoForge carrier and the vanilla reference on this runner, the way Loom and
   # NeoGradle prepare a CI workspace. Nothing derived from them leaves the runner: only upstream downloads are cached, the reports below are
   # counts and test ids, and a guard refuses to upload any jar or JUnit XML (a failing bytecode comparison can print
@@ -118,7 +118,8 @@ jobs:
           cd neobric-kernel
           ./gradlew -q runtimeJar
           export NEOBRIC_SPONGE_MIXIN="$(./gradlew -q printBootClasspath | tr ':' '\n' | grep '/sponge-mixin-' | head -1)"
-          export M46_FABRIC_API="$PWD/.dev/api/fabric-api-0.155.2+26.2.jar" M53_FABRIC_API="$PWD/.dev/api/fabric-api-0.155.2+26.2.jar"
+          FABRIC_API="$(python3 -c 'import sys; sys.path.insert(0, "tools"); import dev; print(dev.API_PINS[0][0])')"
+          export M46_FABRIC_API="$PWD/.dev/api/$FABRIC_API" M53_FABRIC_API="$PWD/.dev/api/$FABRIC_API"
           failed=0
           for gate in m1 m36-mixin-outcome m46-stub-rebind m53-widened-new; do
             start=$(date +%s)

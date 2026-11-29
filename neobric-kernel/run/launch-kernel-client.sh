@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Boot the MC 26.2 CLIENT through the SOVEREIGN KERNEL (no Knot, no genuine FML/FancyModLoader lifecycle) from
+# Boot the MC 26.3 CLIENT through the SOVEREIGN KERNEL (no Knot, no genuine FML/FancyModLoader lifecycle) from
 # NeoForge's patched game, with the NeoForge runtime jar as the PASSIVE ABI carrier. M5 goal: reach the TITLE screen.
 #
-# Parent -cp: kernel boot jar + kernel deps + MC 26.2 libraries (incl. LWJGL). Owned (transform-loaded): the base +
+# Parent -cp: kernel boot jar + kernel deps + MC 26.3 libraries (incl. LWJGL). Owned (transform-loaded): the base +
 # neoforge-runtime + the MC libraries (via --libraryPath, so mods can mixin into them).
 #
 # macOS: -XstartOnFirstThread is MANDATORY (GLFW must own the main thread); the kernel invokes the client Main on
@@ -27,14 +27,14 @@ fi
 OLD="$(cd "${NEOBRIC_OLD:-$KERNEL/.dev/staged}" && pwd)"
 STAGE="$OLD/run"
 
-BASE="${BASE:-$STAGE/neoforge-patched/patched-mc-neoforge-26.2.jar}"
+BASE="${BASE:-$STAGE/neoforge-patched/patched-mc-neoforge-26.3.jar}"
 NEO_RT="${NEO_RT:-$STAGE/neoforge-runtime/neoforge-runtime.jar}"
 # The vanilla reference the kernel reads beside the base (--nativeReference): staged by prepare, else built once into
 # build/ by run/vanilla-reference-jar.sh. The base embeds no index of its own, so without one the kernel has no FABRIC
 # references and says so in its "native references:" line; NATIVE_REF=none launches without it on purpose.
 NATIVE_REF="${NATIVE_REF:-}"
 RUNDIR="${RUNDIR:-$KERNEL/run/client-kernel}"
-NATIVES="${NATIVES_DIR:-$MC/versions/26.2/26.2-natives}"
+NATIVES="${NATIVES_DIR:-$MC/versions/26.3/26.3-natives}"
 ASSETS="$MC/assets"
 mkdir -p "$RUNDIR/mods"
 
@@ -63,11 +63,11 @@ if [ "$PREBUILT" = 1 ]; then BOOT_DEPS="$NEOBRIC_PREBUILT_DEPS"; else
   BOOT_DEPS="$("$KERNEL/gradlew" --offline -q -p "$KERNEL" printBootClasspath 2>/dev/null | grep -vE 'WARNING|native|Restricted|enable' | tail -1)"
 fi
 
-# MC 26.2 libraries (parent-loaded), resolved from the Mojang install's version json. Includes LWJGL.
+# MC 26.3 libraries (parent-loaded), resolved from the Mojang install's version json. Includes LWJGL.
 VANILLA_CP="$(python3 - "$MC" <<'PY'
 import json, os, sys
 mc = sys.argv[1]
-d = json.load(open(os.path.join(mc, 'versions', '26.2', '26.2.json')))
+d = json.load(open(os.path.join(mc, 'versions', '26.3', '26.3.json')))
 out = []
 for lib in d.get('libraries', []):
     p = lib.get('name', '').split(':')
@@ -79,7 +79,7 @@ for lib in d.get('libraries', []):
 print(os.pathsep.join(out))
 PY
 )"
-ASSET_INDEX="$(python3 -c "import json;print(json.load(open('$MC/versions/26.2/26.2.json'))['assetIndex']['id'])")"
+ASSET_INDEX="$(python3 -c "import json;print(json.load(open('$MC/versions/26.3/26.3.json'))['assetIndex']['id'])")"
 
 
 # Game root metadata (version.json) on the PARENT -cp, as a resources-only jar. Mods that ask
@@ -122,6 +122,6 @@ exec java -XstartOnFirstThread -Djava.library.path="$NATIVES" \
   -cp "$CP" net.neobric.kernel.boot.KernelClientLaunch \
   --gameJar "$BASE" --runtimeJar "$NEO_RT" ${NATIVE_REF:+--nativeReference "$NATIVE_REF"} \
   --libraryPath "$VANILLA_CP" \
-  -- --version 26.2-neobric-kernel --gameDir "$RUNDIR" --assetsDir "$ASSETS" --assetIndex "$ASSET_INDEX" \
+  -- --version 26.3-neobric-kernel --gameDir "$RUNDIR" --assetsDir "$ASSETS" --assetIndex "$ASSET_INDEX" \
   --accessToken 0 --username NeobricKernel --uuid 00000000000000000000000000000000 \
   --userType legacy --versionType release "$@"

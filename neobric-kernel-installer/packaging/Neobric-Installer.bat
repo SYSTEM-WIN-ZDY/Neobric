@@ -57,7 +57,7 @@ if not defined JAVAW (
   echo Looked in: JAVA_HOME, PATH, %APPDATA%\.minecraft\runtime, and Program Files.
   echo.
   echo If you have a Minecraft launcher installed, start the game once so it downloads a runtime,
-  echo then run this script again. Otherwise install Java 17 or newer.
+  echo then run this script again. Otherwise install Java 21 or newer.
   echo.
   pause
   exit /b 1

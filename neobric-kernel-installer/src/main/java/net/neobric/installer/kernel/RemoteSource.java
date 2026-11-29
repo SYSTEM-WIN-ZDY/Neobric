@@ -57,7 +57,7 @@ final class RemoteSource {
 	/** The manifest's filename as a release asset. */
 	static final String MANIFEST_ASSET = "neobric-kernel-libraries.json";
 
-	private static final String DEFAULT_REPO = "https://github.com/Ray-T-r/Minecraft-Neobric-mod-loader";
+	private static final String DEFAULT_REPO = "https://codeberg.org/SYSTEM-WIN-ZDY/Neobric";
 	private static final String MAVEN_CENTRAL = "https://repo1.maven.org/maven2/";
 	private static final String MAVEN_FABRIC = "https://maven.fabricmc.net/";
 	private static final String NEOBRIC_GROUP = "net.neobric:";

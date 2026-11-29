@@ -287,8 +287,20 @@ public final class ClientShutdown {
 	 * A RUNNABLE thread WITH Java frames is real work and must still be waited for.
 	 */
 	private static boolean isInert(Thread t, Thread exiting) {
-		if (isParked(t)) return true;
-		return t.getStackTrace().length == 0 && (exiting == null || !exiting.isAlive());
+		if (t == exiting || t == Thread.currentThread()) return false;
+		StackTraceElement[] frames = t.getStackTrace();
+		// A native/launcher thread has no Java frames at all. Once the game's own thread has ended nothing can
+		// wake it, so ending the JVM is the only way out of a client shutdown watchdog crash.
+		if (frames.length == 0) return exiting == null || !exiting.isAlive();
+		if (!isParked(t)) return false;
+		// A mod's parked worker may be woken by a DAEMON thread or a native callback ("a parked thread has no
+		// non-daemon waker" is simply not true in practice). Cutting it off can truncate a save. Only threads
+		// whose own stack says they are in code Neobric started and stopped are safe to end here.
+		for (int i = 0; i < Math.min(6, frames.length); i++) {
+			String owner = frames[i].getClassName();
+			if (owner.startsWith("net.neobric.") || owner.startsWith("com.electronwill.nightconfig")) return true;
+		}
+		return false;
 	}
 
 	private static String describe(List<Thread> threads) {

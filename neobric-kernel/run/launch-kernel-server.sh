@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Boot the MC 26.2 DEDICATED SERVER through the SOVEREIGN KERNEL (no Knot, no genuine FML/FancyModLoader lifecycle)
+# Boot the MC 26.3 DEDICATED SERVER through the SOVEREIGN KERNEL (no Knot, no genuine FML/FancyModLoader lifecycle)
 # from NeoForge's patched game, with the NeoForge runtime jar as the PASSIVE ABI carrier. M1 goal: reach Done.
 #
-# Parent -cp: kernel boot jar + kernel deps + MC 26.2 libraries (parent-loaded).
+# Parent -cp: kernel boot jar + kernel deps + MC 26.3 libraries (parent-loaded).
 # Owned (transform-loaded by NeobricClassLoader): the base + neoforge-runtime.
 #
 # Usage: [RUNDIR=…] [NEOBRIC_JVM=…] ./launch-kernel-server.sh [extra game args]
@@ -24,7 +24,7 @@ fi
 OLD="$(cd "${NEOBRIC_OLD:-$KERNEL/.dev/staged}" && pwd)"
 STAGE="$OLD/run"
 
-BASE="${BASE:-$STAGE/neoforge-patched/patched-mc-neoforge-26.2.jar}"
+BASE="${BASE:-$STAGE/neoforge-patched/patched-mc-neoforge-26.3.jar}"
 NEO_RT="${NEO_RT:-$STAGE/neoforge-runtime/neoforge-runtime.jar}"
 # The vanilla reference the kernel reads beside the base (--nativeReference): staged by prepare, else built once into
 # build/ by run/vanilla-reference-jar.sh. The base embeds no index of its own, so without one the kernel has no FABRIC
@@ -60,11 +60,11 @@ if [ "$PREBUILT" = 1 ]; then BOOT_DEPS="$NEOBRIC_PREBUILT_DEPS"; else
   BOOT_DEPS="$("$KERNEL/gradlew" --offline -q -p "$KERNEL" printBootClasspath 2>/dev/null | grep -vE 'WARNING|native|Restricted|enable' | tail -1)"
 fi
 
-# MC 26.2 libraries (parent-loaded), resolved from the Mojang install's version json.
+# MC 26.3 libraries (parent-loaded), resolved from the Mojang install's version json.
 VANILLA_CP="$(python3 - "$MC" <<'PY'
 import json, os, sys
 mc = sys.argv[1]
-d = json.load(open(os.path.join(mc, 'versions', '26.2', '26.2.json')))
+d = json.load(open(os.path.join(mc, 'versions', '26.3', '26.3.json')))
 out = []
 for lib in d.get('libraries', []):
     p = lib.get('name', '').split(':')
@@ -77,7 +77,7 @@ print(os.pathsep.join(out))
 PY
 )"
 
-# jline (server console) is shipped in the MC libraries tree but not listed in 26.2.json's libraries array;
+# jline (server console) is shipped in the MC libraries tree but not listed in 26.3.json's libraries array;
 # add it explicitly so the dedicated-server console handler doesn't NoClassDefFound.
 JLINE="$(find "$MC/libraries/org/jline" -name 'jline-*-3.25.1.jar' 2>/dev/null | paste -sd: -)"
 
