@@ -193,7 +193,7 @@ public final class DependencyDialog {
 			return true;
 		}
 		boolean dryRun = DRY_RUN.equalsIgnoreCase(mode);
-		if (java.awt.GraphicsEnvironment.isHeadless() && !net.neobric.kernel.boot.MacAwtBootstrap.usesHeadlessFonts()) {
+		if (!AwtProbe.canShowWindow()) {
 			// Measured safe to ask: on a JVM started with -XstartOnFirstThread this returns in ~12ms and starts
 			// no AWT thread, so the guard cannot be the thing that breaks the window it is guarding.
 			NeobricLog.info("[Neobric/Deps] headless — %d finding(s) reported in the log only", findings);
@@ -307,7 +307,7 @@ public final class DependencyDialog {
 	public static String noWindow(boolean isClient) {
 		if (!isClient) return "not the client";
 		if ("off".equalsIgnoreCase(System.getProperty(SWITCH, "on"))) return "-D" + SWITCH + "=off";
-		if (java.awt.GraphicsEnvironment.isHeadless() && !net.neobric.kernel.boot.MacAwtBootstrap.usesHeadlessFonts()) {
+		if (!AwtProbe.canShowWindow()) {
 			return "headless";
 		}
 		return launcherProblem();

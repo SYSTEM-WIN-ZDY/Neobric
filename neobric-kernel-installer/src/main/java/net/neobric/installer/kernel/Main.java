@@ -24,7 +24,7 @@ import java.nio.file.Path;
  * <pre>
  *   java -jar neobric-kernel-installer.jar                       # window
  *   java -jar neobric-kernel-installer.jar --dir DIR [options]   # install, no window
- *       --mc 26.2            the base version (default 26.2)
+ *       --mc VERSION         the base version (only the pinned one this build supports)
  *       --artifacts DIR      developers only: game jars already built from source, used instead of building
  *       --jdk PATH           a JVM to build the game artifacts with
  *       --remote             take Neobric's jars from the release even if they are carried here
@@ -110,6 +110,14 @@ public final class Main {
 			usage(System.err);
 			System.exit(2);
 		}
+		// The game base's published coordinate is built from Pins, not from --mc (Installer.artifactVersion).
+		// Accepting another version here would stage a 26.2 game under a 26.3 coordinate and overwrite a published
+		// artifact's bytes in place. Multi-version support has to be a build-time thing, not a CLI flag.
+		if (!Pins.MINECRAFT.equals(mcVersion)) {
+			System.err.println("--mc " + mcVersion + " is not supported by this build: it builds Minecraft "
+					+ Pins.MINECRAFT + " only. Install the release for " + Pins.MINECRAFT + " instead.");
+			System.exit(2);
+		}
 		// --offline rules the release out entirely; anything else keeps it attached, as the payload's fallback
 		// when a jar is missing from it and as the only source when this installer is slim.
 		RemoteSource remote = offline ? null
@@ -155,7 +163,7 @@ public final class Main {
 		out.println("       with no arguments, opens the installer window");
 		out.println();
 		out.println("  --dir DIR        the Minecraft directory to install into");
-		out.println("  --mc " + Pins.MINECRAFT + "        the base version (default " + Pins.MINECRAFT + ")");
+		out.println("  --mc " + Pins.MINECRAFT + "        the only base version this build supports");
 		out.println("  --artifacts DIR  developers only: NeoForge's patched game and the NeoForge runtime you");
 		out.println("                   built, used instead of building them. Leave it out: the installer");
 		out.println("                   downloads and builds everything it needs.");

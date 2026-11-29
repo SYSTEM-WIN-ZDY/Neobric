@@ -25,6 +25,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 
 import org.junit.jupiter.api.Test;
@@ -109,7 +110,43 @@ class JarJarExtractionTest {
 				"the innermost library must reach the class loader too");
 	}
 
+	@Test
+	void sameBasenameWithDifferentContentFromTwoModsAreBothExtracted(@TempDir Path dir) throws Exception {
+		// Two mods nesting lib.jar is common. A basename-only dedup dropped one of them, so the mod that
+		// needed its classes failed at runtime with NoClassDefFoundError.
+		Path a = hostWith(dir.resolve("a.jar"), "META-INF/jarjar/lib.jar", jarMarked("first"));
+		Path b = hostWith(dir.resolve("b.jar"), "META-INF/jarjar/lib.jar", jarMarked("second"));
+		List<Path> extracted = KernelBoot.extractForgeFamilyJarJar(List.of(a, b), dir.resolve("game"));
+		assertEquals(2, extracted.size(), extracted.toString());
+		assertTrue(manifestOf(extracted.get(0)).contains("X-Marker: first"));
+		assertTrue(manifestOf(extracted.get(1)).contains("X-Marker: second"));
+	}
+
 	// ---------------------------------------------------------------- fixtures
+
+	private static String manifestOf(Path jar) throws Exception {
+		try (ZipFile zip = new ZipFile(jar.toFile())) {
+			return new String(zip.getInputStream(zip.getEntry("META-INF/MANIFEST.MF")).readAllBytes(),
+					StandardCharsets.UTF_8);
+		}
+	}
+
+	private static byte[] jarMarked(String marker) throws Exception {
+		java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+		try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
+			write(zip, "META-INF/MANIFEST.MF", ("Manifest-Version: 1.0\nX-Marker: " + marker + "\n")
+					.getBytes(StandardCharsets.UTF_8));
+		}
+		return bytes.toByteArray();
+	}
+
+	private static Path hostWith(Path jar, String entry, byte[] content) throws Exception {
+		try (OutputStream out = Files.newOutputStream(jar); ZipOutputStream zip = new ZipOutputStream(out)) {
+			write(zip, "META-INF/jarjar/metadata.json", "{}".getBytes(StandardCharsets.UTF_8));
+			write(zip, entry, content);
+		}
+		return jar;
+	}
 
 	/** A host jar nesting one library, with the JarJar metadata that names its coordinate. */
 	private static Path hostNesting(Path jar, String entry, String group, String artifact, String version)

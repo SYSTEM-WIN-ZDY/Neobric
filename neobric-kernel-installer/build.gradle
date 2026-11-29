@@ -414,7 +414,7 @@ if (project.hasProperty('releasePin')) {
 tasks.register('releaseAssets') {
 	description = 'Write build/release/: the jars to attach to a GitHub release + the manifest the installer downloads.'
 	dependsOn 'bundleNeobric'
-	def repo = project.findProperty('releaseRepo') ?: 'https://github.com/Ray-T-r/Minecraft-Neobric-mod-loader'
+	def repo = project.findProperty('releaseRepo') ?: 'https://codeberg.org/SYSTEM-WIN-ZDY/Neobric'
 	def outRoot = layout.buildDirectory.dir('release')
 	outputs.dir(outRoot)
 	doLast {
