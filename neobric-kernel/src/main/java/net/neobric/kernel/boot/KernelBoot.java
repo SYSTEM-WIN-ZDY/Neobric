@@ -79,8 +79,6 @@ public final class KernelBoot {
 	private KernelBoot() {
 	}
 
-	/** Used only when the base jar carries no {@code version.json}; the base is built from 26.2. */
-	private static final String FALLBACK_GAME_VERSION = "26.2";
 
 	/** The two boot sides. */
 	public enum Side {
@@ -1231,14 +1229,22 @@ public final class KernelBoot {
 		// and serves the ecosystem jars' assets itself. Neutering it threw that handle away.
 	}
 
-	/** The game version, read from the base jar's {@code version.json} (vanilla ships it at the jar root). */
+	/**
+	 * The game version, read from the base jar's {@code version.json}. Null when the jar does not say: callers that
+	 * check a mod's {@code minecraft} requirement treat null as "not judged" instead of pretending the base is the
+	 * version THIS build happened to be compiled for. Guessing would silently drop mods built for a version the
+	 * repackaged base actually is.
+	 */
 	private static String detectGameVersion(Path gameJar) {
-		if (gameJar == null || !Files.isRegularFile(gameJar)) return FALLBACK_GAME_VERSION;
+		if (gameJar == null || !Files.isRegularFile(gameJar)) return null;
 
 		try (java.util.jar.JarFile jar = new java.util.jar.JarFile(gameJar.toFile())) {
 			java.util.zip.ZipEntry entry = jar.getEntry("version.json");
-			if (entry == null) return FALLBACK_GAME_VERSION;
-
+			if (entry == null) {
+				NeobricLog.warn("[Neobric/Boot] %s has no version.json; mod Minecraft requirements are not judged",
+						gameJar.getFileName());
+				return null;
+			}
 			try (java.io.InputStream in = jar.getInputStream(entry);
 					java.io.Reader reader = new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)) {
 				var json = com.electronwill.nightconfig.json.JsonFormat.fancyInstance().createParser().parse(reader);
@@ -1248,11 +1254,10 @@ public final class KernelBoot {
 				if (value != null) return value.toString();
 			}
 		} catch (Exception e) {
-			Caught.warn(e, "[Neobric/Boot] could not read version.json from %s; using the fallback game version %s",
-					gameJar.getFileName(), FALLBACK_GAME_VERSION);
+			Caught.warn(e, "[Neobric/Boot] could not read version.json from %s; mod Minecraft requirements are not "
+					+ "judged", gameJar.getFileName());
 		}
-
-		return FALLBACK_GAME_VERSION;
+		return null;
 	}
 
 	private static org.objectweb.asm.tree.ClassNode readDeclaration(NeobricClassLoader loader, String name) {
@@ -1504,10 +1509,11 @@ public final class KernelBoot {
 					java.util.zip.CRC32 crc32 = new java.util.zip.CRC32();
 					crc32.update(child);
 					long crc = crc32.getValue();
-					// Two mods commonly nest DIFFERENT jars under the same basename. A basename-only key
-					// dropped one of them, so its owner failed with NoClassDefFoundError. Key by parent +
-					// entry path + content, and bucket by content so a case-insensitive filesystem cannot
-					// overwrite Foo.jar with foo.jar.
+					// Two mods commonly nest DIFFERENT jars under the same basename (mixinextras-common.jar,
+					// gson.jar, common.jar). Keying by the basename silently dropped one of them, so its
+					// classes never reached the classpath and its owner failed with NoClassDefFoundError.
+					// Key by parent + full entry path + content, and write into a content bucket so a
+					// case-insensitive filesystem cannot overwrite Foo.jar with foo.jar either.
 					String key = modJar.toAbsolutePath().normalize() + "!" + name + "@" + crc;
 					if (!seen.add(key)) continue;
 					Path target = outDir.resolve(Long.toUnsignedString(crc) + "-" + Integer.toHexString(name.hashCode()))

@@ -16,13 +16,10 @@
 
 package net.neobric.kernel.boot;
 
-import java.nio.file.FileSystem;
-import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Stream;
 
 import org.objectweb.asm.AnnotationVisitor;
 import org.objectweb.asm.ClassReader;
@@ -416,16 +413,18 @@ public final class KernelEventSubscribers {
 	 */
 	static List<Subscriber> scan(Path jar) {
 		List<Subscriber> found = new ArrayList<>();
-		try (FileSystem fs = FileSystems.newFileSystem(jar, (ClassLoader) null)) {
-			for (Path root : fs.getRootDirectories()) {
-				try (Stream<Path> walk = Files.walk(root)) {
-					walk.filter(p -> p.toString().endsWith(".class")).forEach(p -> {
-						byte[] bytes = read(p);
-						if (bytes == null) return;
-						Subscriber s = scanClassBytes(bytes);
-						if (s != null) found.add(s);
-					});
+		// A ZipFile needs no jdk.zipfs provider, which trimmed Android JREs may not have.
+		try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(jar.toFile())) {
+			var entries = zip.entries();
+			while (entries.hasMoreElements()) {
+				var entry = entries.nextElement();
+				if (entry.isDirectory() || !entry.getName().endsWith(".class")) continue;
+				byte[] bytes;
+				try (var in = zip.getInputStream(entry)) {
+					bytes = in.readAllBytes();
 				}
+				Subscriber s = scanClassBytes(bytes);
+				if (s != null) found.add(s);
 			}
 		} catch (Throwable t) {
 			Caught.warn(t, "[Neobric/EBS] could not scan %s for @EventBusSubscriber classes; %d found before the "

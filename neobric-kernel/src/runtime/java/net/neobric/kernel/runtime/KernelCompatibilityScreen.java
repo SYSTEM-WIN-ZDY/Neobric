@@ -22,10 +22,32 @@ final class KernelCompatibilityScreen extends ConfirmScreen {
 	 * @param forLaunch the launch's question, whose refusal quits the game rather than returning to the title
 	 */
 	KernelCompatibilityScreen(List<CompatibilityFinding> findings, int more, boolean forLaunch, BooleanConsumer answer) {
-		super(answer, Component.literal(DialogLang.ofSystem().get("compat.title")), message(findings, more, forLaunch),
-				Component.literal(DialogLang.ofSystem().get(forLaunch ? "button.continue" : "compat.continuePlaying")),
-				Component.literal(DialogLang.ofSystem().get(forLaunch ? "button.quit" : "compat.returnTitle")));
+		this(findings, more, forLaunch, answer, false);
+	}
+
+	/**
+	 * @param noticeOnly a mod-load failure notice: both buttons ignore it and keep playing. Nothing is accepted,
+	 *                   no world is left, and no policy stop is recorded -- the player was informed, not asked.
+	 */
+	KernelCompatibilityScreen(List<CompatibilityFinding> findings, int more, boolean forLaunch, BooleanConsumer answer,
+			boolean noticeOnly) {
+		super(answer, Component.literal(noticeOnly ? "Mod load problems" : DialogLang.ofSystem().get("compat.title")),
+				noticeOnly ? noticeMessage(findings) : message(findings, more, forLaunch),
+				Component.literal(noticeOnly ? "Ignore and continue"
+						: DialogLang.ofSystem().get(forLaunch ? "button.continue" : "compat.continuePlaying")),
+				Component.literal(noticeOnly ? "Continue"
+						: DialogLang.ofSystem().get(forLaunch ? "button.quit" : "compat.returnTitle")));
 		this.answer = answer;
+	}
+
+	private static Component noticeMessage(List<CompatibilityFinding> findings) {
+		StringBuilder text = new StringBuilder("Some mods did not load completely. The game can still run; ")
+				.append("the details are in .neobric-kernel/load-report.txt.\n\n");
+		for (CompatibilityFinding finding : findings) {
+			text.append(finding.modId()).append(" [").append(FailureReason.of(finding).label(false)).append("] ")
+					.append(shorten(finding.detail())).append('\n');
+		}
+		return Component.literal(text.toString());
 	}
 
 	@Override public void onClose() { answer.accept(false); }

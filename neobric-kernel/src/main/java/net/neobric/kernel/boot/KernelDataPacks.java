@@ -16,8 +16,6 @@
 
 package net.neobric.kernel.boot;
 
-import java.nio.file.FileSystem;
-import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -308,18 +306,17 @@ public final class KernelDataPacks {
 	 */
 	static List<String> carrierKnownPack(Path jar) {
 		if (carrierRank(jar) != 2) return null;
-		try (FileSystem fs = FileSystems.newFileSystem(jar, (ClassLoader) null)) {
-			Path toml = fs.getPath("META-INF", "neoforge.mods.toml");
-			if (!Files.isRegularFile(toml)) return null;
+		try {
+			byte[] toml = net.neobric.kernel.util.ZipAccess.read(jar, "META-INF/neoforge.mods.toml");
+			if (toml == null) return null;
 			String jarVersion = null;
-			Path manifest = fs.getPath("META-INF", "MANIFEST.MF");
-			if (Files.isRegularFile(manifest)) {
-				try (var in = Files.newInputStream(manifest)) {
-					jarVersion = new java.util.jar.Manifest(in).getMainAttributes().getValue("Implementation-Version");
-				}
+			byte[] manifest = net.neobric.kernel.util.ZipAccess.read(jar, "META-INF/MANIFEST.MF");
+			if (manifest != null) {
+				jarVersion = new java.util.jar.Manifest(new java.io.ByteArrayInputStream(manifest))
+						.getMainAttributes().getValue("Implementation-Version");
 			}
 			List<String> ids = new ArrayList<>(), versions = new ArrayList<>();
-			try (var in = Files.newInputStream(toml)) {
+			try (var in = new java.io.ByteArrayInputStream(toml)) {
 				for (var mod : net.neobric.kernel.metadata.forge.ModsTomlParser.parse(in).getMods()) {
 					ids.add(mod.getModId());
 					versions.add(net.neobric.kernel.metadata.forge.ModsTomlParser.resolveVersion(mod.getVersion(), jarVersion));
@@ -359,16 +356,8 @@ public final class KernelDataPacks {
 	}
 
 	private static boolean hasNamespace(Path jar, String namespace) {
-		try (FileSystem fs = FileSystems.newFileSystem(jar, (ClassLoader) null)) {
-			for (Path root : fs.getRootDirectories()) {
-				if (Files.isDirectory(root.resolve("data").resolve(namespace))) return true;
-			}
-		} catch (Throwable unreadable) {
-			// not a zip, or no permission — rank it lowest
-			Caught.warn(unreadable, "[Neobric/DataPacks] could not read %s to rank it as a carrier; ranked lowest",
-					jar.getFileName());
-		}
-		return false;
+		// ZipFile works even where jdk.zipfs is absent; a missing provider used to rank every carrier lowest.
+		return net.neobric.kernel.util.ZipAccess.hasDirectory(jar, "data/" + namespace + "/");
 	}
 
 	/**
@@ -422,16 +411,13 @@ public final class KernelDataPacks {
 	/** True when {@code jar} has a {@code data/} directory — the only thing a datapack source can serve. */
 	static boolean carriesData(Path jar) {
 		if (jar == null || !Files.isRegularFile(jar)) return false;
-		try (FileSystem fs = FileSystems.newFileSystem(jar, (ClassLoader) null)) {
-			for (Path root : fs.getRootDirectories()) {
-				if (Files.isDirectory(root.resolve("data"))) return true;
-			}
+		try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(jar.toFile())) {
+			return zip.stream().anyMatch(e -> !e.isDirectory() && e.getName().startsWith("data/"));
 		} catch (Throwable unreadable) {
-			// not a zip, or no permission — nothing to serve
 			Caught.warn(unreadable, "[Neobric/DataPacks] could not read %s to look for data/; its data/ is not served",
 					jar.getFileName());
+			return false;
 		}
-		return false;
 	}
 
 	static String stripExtension(String name) {
