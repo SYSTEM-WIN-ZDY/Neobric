@@ -13,6 +13,9 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodInsnNode;
+import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.analysis.Analyzer;
+import org.objectweb.asm.tree.analysis.BasicVerifier;
 
 import net.fabricmc.api.EnvType;
 import net.neobric.kernel.interop.GlShaderCompat;
@@ -55,6 +58,19 @@ class GlShaderSourceInjectorTest {
 			}
 		}
 		assertTrue(routed);
+	}
+
+	@Test
+	void originalCallStillGetsBothArguments() throws Exception {
+		byte[] original = hostCallingGlShaderSource();
+		byte[] transformed = new GlShaderSourceInjector().transform("example/mod/ShaderHost", original,
+				new TransformContext(EnvType.CLIENT, false, "named"));
+		ClassNode node = new ClassNode();
+		new ClassReader(transformed).accept(node, 0);
+		MethodNode target = node.methods.stream().filter(m -> "compile".equals(m.name)).findFirst().orElseThrow();
+		// BasicVerifier rejects operand-stack underflow — the bug this guards against left only the CharSequence
+		// on the stack for the original (I, CharSequence)V call, crashing the game with VerifyError.
+		new Analyzer<>(new BasicVerifier()).analyze("example/mod/ShaderHost", target);
 	}
 
 	@Test
