@@ -119,7 +119,12 @@ public final class NativeCallInlining {
 	public static final String PROPERTY = "neobric.nativeCallInlining";
 	/** Off: a plan's conflicts are the mixins planned so far, not every registered config's mixins. */
 	public static final String REGISTERED_PROPERTY = "neobric.nativeCallInlining.registeredMixins";
-	static final int MAX_DEPTH = 2;
+	/**
+	 * How many nested helpers an inline chain may copy. Two was enough for the original carriers, but bodies that
+	 * fan out through a third small helper (Entity.updateSwimming, CropBlock.randomTick, SignEditScreen.<init>)
+	 * could not be put back at all. The search is bounded by a node budget below, so a deeper cap cannot explode.
+	 */
+	static final int MAX_DEPTH = Integer.getInteger(PROPERTY + ".maxDepth", 3);
 	/** {@code -Dneobric.nativeCallInlining.debug=true}: one line per inline tried while planning. */
 	private static final boolean DEBUG = Boolean.getBoolean("neobric.nativeCallInlining.debug");
 	static final int MAX_CALLEE_INSNS = 600;
@@ -742,6 +747,8 @@ public final class NativeCallInlining {
 		final List<Solution> solutions = new ArrayList<>();
 		final Set<String> refusals = new LinkedHashSet<>();
 		int tried;
+		/** Bounds the deeper search: one unit per visited method body, independent of how many calls each holds. */
+		int budget = 4096;
 
 		Search(ClassNode owner, AnnotationNode at, int wanted, Set<String> nativeCalls, Function<String, ClassNode> code,
 				java.util.function.Predicate<String> owned, Function<String, ClassNode> raw) {
@@ -761,7 +768,7 @@ public final class NativeCallInlining {
 		}
 
 		void from(MethodNode body, Region region, List<Step> steps, int depth) {
-			if (solutions.size() >= MAX_SOLUTIONS) return;
+			if (solutions.size() >= MAX_SOLUTIONS || --budget < 0) return;
 			List<AbstractInsnNode> instructions = List.of(body.instructions.toArray());
 			int from = region == null ? 0 : instructions.indexOf(region.first()), to = region == null ? instructions.size() - 1 : instructions.indexOf(region.last());
 			if (from < 0 || to < 0) return;
@@ -772,7 +779,7 @@ public final class NativeCallInlining {
 				// Only the game's and its carriers' own code is inlined, never a library's or the JDK's.
 				if (callee == null || owned != null && !owned.test(callee.owner().name)) continue;
 				tried++;
-				String refused = refusal(callee);
+				String refused = refusal(callee, owner.name);
 				// The calls the callee makes must be its own: a call the kernel's transforms put into it (an instrumentation
 				// argument, a seam's selected wrapper) is not the native call, and a method they added has no body of its own.
 				if (refused == null && raw != null) {
@@ -886,7 +893,7 @@ public final class NativeCallInlining {
 	}
 
 	/** Why a resolved callee cannot be inlined, or null. */
-	private static String refusal(Callee callee) {
+	static String refusal(Callee callee, String hostOwner) {
 		MethodNode method = callee.method();
 		if ((method.access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE)) != 0 || method.instructions.size() == 0)
 			return callee.owner().name.replace('/', '.') + "." + method.name + " has no body";
@@ -898,7 +905,11 @@ public final class NativeCallInlining {
 			real++;
 			if (instruction.getOpcode() == Opcodes.JSR || instruction.getOpcode() == Opcodes.RET)
 				return callee.owner().name.replace('/', '.') + "." + method.name + " uses subroutines";
-			if (instruction instanceof MethodInsnNode inner && inner.getOpcode() == Opcodes.INVOKESPECIAL && !inner.name.equals("<init>"))
+			// A private/super call is only a problem once the body moves to another class, where it is either
+			// inaccessible or dispatches differently. Copied inside its own class it is exactly the call the
+			// carrier made (FishingHook.onHitEntity's super call into Projectile stays a super call).
+			if (instruction instanceof MethodInsnNode inner && inner.getOpcode() == Opcodes.INVOKESPECIAL
+					&& !inner.name.equals("<init>") && !callee.owner().name.equals(hostOwner))
 				return callee.owner().name.replace('/', '.') + "." + method.name + " makes a non-virtual call of its own class";
 		}
 		if (real > MAX_CALLEE_INSNS) return callee.owner().name.replace('/', '.') + "." + method.name + " is too large to inline";
