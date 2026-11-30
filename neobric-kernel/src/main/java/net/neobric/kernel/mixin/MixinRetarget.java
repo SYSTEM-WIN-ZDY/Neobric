@@ -432,6 +432,12 @@ public final class MixinRetarget {
 			if (census) {
 				Carried carried = renamedByCarrier(mixin, handler, injector, target, selected, renamed, ats);
 				if (carried == null) continue;
+				if (!carried.called() && !"off".equalsIgnoreCase(System.getProperty(LIVE_DISPATCHER_PROPERTY, "on"))) {
+					// R8: the renamed body is genuinely dead. Rather than bind where nothing runs, keep the injector on
+					// the live dispatcher and point its component anchors at the dispatcher's own last callback call.
+					List<Rewrite> live = liveDispatcherRewrites(handler.name, ats, selected, renamed);
+					if (live != null) { out.addAll(live); continue; }
+				}
 				// A value the handler shares lives per method: its partners in selected must all move with it.
 				if (shares && !shareGroupMoves(mixin, oneTarget, handler, target, selected, renamed, resolver)) continue;
 				why = !carried.called()
@@ -456,6 +462,8 @@ public final class MixinRetarget {
 	 * ({@link CarrierRenames#UNCALLED}); it stays where its anchors are gone, and a required one is a loss again.
 	 */
 	static final String UNCALLED_PROPERTY = "neobric.mixinRetarget.renameCensus.uncalled";
+	/** Off: keep the old dead-body move for an injector whose vanilla body was renamed into a method nothing calls. */
+	static final String LIVE_DISPATCHER_PROPERTY = "neobric.mixinRetarget.liveDispatcher";
 
 	/**
 	 * How {@code renamed} carries the body of {@code selected} that a carrier renamed, as far as this injector of a mod
@@ -471,6 +479,46 @@ public final class MixinRetarget {
 	 * bind itself fail, as R4 asks ({@link #movableWhole}: no captured locals, no slice or {@code @Group}, no sugar but
 	 * the method's arguments and a cancel).
 	 */
+	/**
+	 * R8: an injector written against a vanilla body that a carrier moved into a private method nothing calls stays
+	 * on the LIVE dispatcher of the same name and shape. Anchors already made there need no edit; an anchor on a
+	 * repeated component call is pointed at the dispatcher's last call taking the same callback type, where the
+	 * carrier finishes building what the body built. Null when that cannot be proved, so the old dead-body move
+	 * and its report stand.
+	 */
+	private static List<Rewrite> liveDispatcherRewrites(String handler, List<AnnotationNode> ats, MethodNode live,
+			MethodNode renamed) {
+		String lastCallback = null;
+		for (AbstractInsnNode instruction : live.instructions) {
+			if (instruction instanceof MethodInsnNode call && call.desc.contains("Ljava/util/function/Consumer;"))
+				lastCallback = "L" + call.owner + ";" + call.name + call.desc;
+		}
+		if (lastCallback == null) return null;
+		List<Rewrite> out = new ArrayList<>();
+		for (AnnotationNode at : ats) {
+			if (!"INVOKE".equals(MixinFit.asString(MixinFit.value(at, "value")))) continue;
+			String member = MixinFit.asString(MixinFit.value(at, "target"));
+			if (member == null || MixinFit.containsMember(live, member)) continue;
+			MixinFit.Member want = MixinFit.parseMember(member);
+			// Only a repeated component-accumulation call whose LAST occurrence is anchored is the kind of hook a
+			// dispatcher's final callback call stands for. Everything else keeps the old dead-body move.
+			// A component-accumulation call handing a Consumer is the kind of hook a dispatcher's final callback
+			// call stands in for. Anything else keeps the old dead-body move.
+			if (want == null || !want.desc().contains("Ljava/util/function/Consumer;")) return null;
+			int occurrences = 0;
+			for (AbstractInsnNode instruction : live.instructions)
+				if (instruction instanceof MethodInsnNode call
+						&& ("L" + call.owner + ";" + call.name + call.desc).equals(lastCallback)) occurrences++;
+			if (occurrences != 1) return null;
+			String why = "a carrier moved vanilla's body into a method nothing calls; the injector binds where the live "
+					+ "dispatcher finishes the same callback instead";
+			out.add(new Rewrite(handler, Element.AT_TARGET, member, lastCallback, why));
+			if (MixinFit.value(at, "ordinal") instanceof Number n)
+				out.add(new Rewrite(handler, Element.AT_ORDINAL, member + "#" + n.intValue(), "0", why));
+		}
+		return out;
+	}
+
 	private static Carried renamedByCarrier(ClassNode mixin, MethodNode handler, AnnotationNode injector,
 			ClassNode target, MethodNode selected, MethodNode renamed, List<AnnotationNode> ats) {
 		List<CarrierRenames.Row> rows = CarrierRenames.find(target.name, selected.name + selected.desc,

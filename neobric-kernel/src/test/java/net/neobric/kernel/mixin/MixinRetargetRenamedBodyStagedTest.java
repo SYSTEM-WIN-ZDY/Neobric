@@ -109,13 +109,13 @@ class MixinRetargetRenamedBodyStagedTest {
 			new Audited("goldenpotions 1.0.9 CreativeModeTabsMixin#changeFoodAndDrinksCategoryIcon", "net/minecraft/world/item/CreativeModeTabs",
 					EXPRESSION, "lambda$bootstrap$21", "FIELD", "Lnet/minecraft/world/item/Items;GOLDEN_APPLE:Lnet/minecraft/world/item/Item;",
 					Ecosystem.FABRIC, null),
-			// NeoForge's renamed tooltip body, which nothing calls: the body the mod was written against, where its injector
-			// binds and never runs (an UNCALLED row). Before the census the move read as fitting.
+			// NeoForge's renamed tooltip body, which nothing calls. R8 keeps this injector on the live dispatcher and
+			// re-points its component anchor, so there is no dead-body move to pin here (see the dedicated test).
 			new Audited("malilib 0.29.6 MixinItemStack#onGetTooltipComponentsLast", ITEM_STACK, INJECT, "addDetailsToTooltip" + TOOLTIP,
-					"INVOKE", ADD_TO_TOOLTIP, Ecosystem.FABRIC, "addDetailsToTooltipComponents" + TOOLTIP),
+					"INVOKE", ADD_TO_TOOLTIP, Ecosystem.FABRIC, null),
 			new Audited("trinkets 4.1.0 ItemStackMixin#getTooltipVanilla", ITEM_STACK, INJECT, "addDetailsToTooltip", "INVOKE",
 					"L" + ITEM_STACK + ";addAttributeTooltips(Ljava/util/function/Consumer;Lnet/minecraft/world/item/component/TooltipDisplay;"
-							+ "Lnet/minecraft/world/entity/player/Player;)V", Ecosystem.FABRIC, "addDetailsToTooltipComponents" + TOOLTIP),
+							+ "Lnet/minecraft/world/entity/player/Player;)V", Ecosystem.FABRIC, null),
 			// A genuine rename, but in NeoForge's own jar too: a NeoForge mod was compiled against it and misses natively.
 			new Audited("TaxFreeLevels 1.5.4 CheapAnvilRenameMixin#taxfreelevels$makeRenamingCheap", "net/minecraft/world/inventory/AnvilMenu",
 					INJECT, "createResult", "INVOKE", "Lnet/minecraft/world/inventory/DataSlot;get()I", Ecosystem.NEOFORGE, null),
@@ -198,7 +198,7 @@ class MixinRetargetRenamedBodyStagedTest {
 	 * the required injector binds nowhere: the strict policy stopped every client with malilib on that.
 	 */
 	@Test
-	void malilibsLastTooltipHookBindsInTheRenamedBodyAndReadsNeverRunning() {
+	void malilibsLastTooltipHookBindsAtTheLiveDispatcherNotTheDeadBody() {
 		Function<String, byte[]> resolver = mergedResolver();
 		String mixin = "fi/dy/masa/malilib/mixin/item/MixinItemStack";
 		MixinStubRebind.noteEcosystem(mixin, Ecosystem.FABRIC);
@@ -208,22 +208,24 @@ class MixinRetargetRenamedBodyStagedTest {
 		assertEquals(1, before.hardUnresolved(), before.reason());
 
 		MixinRetarget.Plan plan = MixinRetarget.plan(MixinFit.parse(malilib), resolver);
-		assertEquals(1, plan.rewrites().size(), plan.describe());
-		MixinRetarget.Rewrite move = plan.rewrites().get(0);
-		assertEquals("onGetTooltipComponentsLast", move.handler());
-		assertEquals("addDetailsToTooltipComponents" + TOOLTIP, move.to());
-		org.junit.jupiter.api.Assertions.assertTrue(move.why().contains("never runs"), move.why());
+		assertEquals(2, plan.rewrites().size(), plan.describe());
+		for (MixinRetarget.Rewrite rewrite : plan.rewrites()) {
+			assertEquals("onGetTooltipComponentsLast", rewrite.handler());
+			org.junit.jupiter.api.Assertions.assertTrue(rewrite.why().contains("nothing calls"), rewrite.why());
+		}
+		MixinRetarget.Rewrite target = plan.rewrites().stream()
+				.filter(r -> r.element() == MixinRetarget.Element.AT_TARGET).findFirst().orElseThrow();
+		org.junit.jupiter.api.Assertions.assertTrue(target.to().contains("addDetailsToTooltipTail"), target.to());
 		MixinFit.Result after = MixinFit.evaluate(MixinRetarget.rewritten(malilib, plan), resolver);
-		assertEquals(MixinFit.Verdict.PARTIAL, after.verdict(), after.reason());
 		assertEquals(0, after.hardUnresolved(), after.reason());
-		org.junit.jupiter.api.Assertions.assertTrue(after.reason().contains("addDetailsToTooltipComponents never runs"), after.reason());
 
-		System.setProperty(MixinRetarget.UNCALLED_PROPERTY, "off");
+		System.setProperty(MixinRetarget.LIVE_DISPATCHER_PROPERTY, "off");
 		try {
-			org.junit.jupiter.api.Assertions.assertTrue(MixinRetarget.plan(MixinFit.parse(malilib), resolver).isEmpty(),
-					"RED control: kept out of the renamed body, the required injector binds nowhere");
+			MixinRetarget.Plan old = MixinRetarget.plan(MixinFit.parse(malilib), resolver);
+			assertEquals(1, old.rewrites().size(), old.describe());
+			assertEquals("addDetailsToTooltipComponents" + TOOLTIP, old.rewrites().get(0).to());
 		} finally {
-			System.clearProperty(MixinRetarget.UNCALLED_PROPERTY);
+			System.clearProperty(MixinRetarget.LIVE_DISPATCHER_PROPERTY);
 		}
 	}
 
