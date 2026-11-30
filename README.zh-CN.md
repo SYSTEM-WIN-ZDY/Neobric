@@ -32,7 +32,7 @@ Connector 已经很成熟，Neobric 还不是，所以如果 Connector 已经能
 
 ### 安装
 
-1. 打开[最新发布版](https://codeberg.org/SYSTEM-WIN-ZDY/Neobric/releases/latest)。
+1. 打开[最新发布版](https://github.com/SYSTEM-WIN-ZDY/Neobric/releases/latest)。
 
 2. 把**两个**文件下载到**同一个文件夹**：
 
