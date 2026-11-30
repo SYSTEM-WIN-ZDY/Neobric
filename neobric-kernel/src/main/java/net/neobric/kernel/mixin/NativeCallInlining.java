@@ -124,7 +124,7 @@ public final class NativeCallInlining {
 	 * fan out through a third small helper (Entity.updateSwimming, CropBlock.randomTick, SignEditScreen.<init>)
 	 * could not be put back at all. The search is bounded by a node budget below, so a deeper cap cannot explode.
 	 */
-	static final int MAX_DEPTH = Integer.getInteger(PROPERTY + ".maxDepth", 3);
+	static final int MAX_DEPTH = Integer.getInteger(PROPERTY + ".maxDepth", 4);
 	/** {@code -Dneobric.nativeCallInlining.debug=true}: one line per inline tried while planning. */
 	private static final boolean DEBUG = Boolean.getBoolean("neobric.nativeCallInlining.debug");
 	static final int MAX_CALLEE_INSNS = 600;
@@ -416,8 +416,13 @@ public final class NativeCallInlining {
 		// A carrier's forwarding stub is left to MixinStubRebind, which moves the injector onto the overload that does the work,
 		// so callers of either signature run it; inlining into the stub would serve the old signature's callers only.
 		if (MixinStubRebind.isCarrierStub(merged, host)) return Outcome.NONE;
+		// Skip a candidate only when the SAME call (owner, opcode, name and descriptor) was already in the native
+		// body. A carrier helper that happens to share a name/descriptor with a native call is a different call and
+		// must remain eligible: it is exactly the kind of helper inlining exists to expose.
 		Set<String> nativeCalls = new HashSet<>();
-		for (AbstractInsnNode instruction : was.instructions) if (instruction instanceof MethodInsnNode call) nativeCalls.add(call.name + call.desc);
+		for (AbstractInsnNode instruction : was.instructions)
+			if (instruction instanceof MethodInsnNode call)
+				nativeCalls.add(call.getOpcode() + " " + call.owner + "." + call.name + call.desc);
 		Search search = new Search(merged, at, wanted.size(), nativeCalls, code, owned, raw);
 		search.from(copy(host), null, List.of(), 0);
 		if (search.solutions.isEmpty()) return new Outcome(null, search.reason());
@@ -773,7 +778,7 @@ public final class NativeCallInlining {
 			int from = region == null ? 0 : instructions.indexOf(region.first()), to = region == null ? instructions.size() - 1 : instructions.indexOf(region.last());
 			if (from < 0 || to < 0) return;
 			for (int i = from; i <= to; i++) {
-				if (!(instructions.get(i) instanceof MethodInsnNode call) || call.name.startsWith("<") || nativeCalls.contains(call.name + call.desc))
+				if (!(instructions.get(i) instanceof MethodInsnNode call) || call.name.startsWith("<") || nativeCalls.contains(call.getOpcode() + " " + call.owner + "." + call.name + call.desc))
 					continue;
 				Callee callee = resolve(owner, body, call, code);
 				// Only the game's and its carriers' own code is inlined, never a library's or the JDK's.

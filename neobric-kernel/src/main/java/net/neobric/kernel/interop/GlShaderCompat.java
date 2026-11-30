@@ -23,15 +23,26 @@ public final class GlShaderCompat {
 	private static final int GL_VERTEX_SHADER = 0x8B31;
 	private static final String POSITION = "gl_Position";
 	private static final String WRITE = "\n\tgl_Position = vec4(0.0);\n";
+	/** The real GLenum passed to glCreateShader, remembered for the matching glShaderSource call. */
+	private static final ThreadLocal<Integer> LAST_TYPE = ThreadLocal.withInitial(() -> -1);
 
 	private GlShaderCompat() { }
+
+	/** Called immediately before a guest's glCreateShader(type); the argument is a GLenum, not a shader handle. */
+	public static void noteShaderType(int type) {
+		LAST_TYPE.set(type);
+	}
+
+	private static boolean isVertex() {
+		return LAST_TYPE.get() == GL_VERTEX_SHADER;
+	}
 
 	private static boolean enabled() {
 		return !"off".equalsIgnoreCase(System.getProperty(PROPERTY, "on"));
 	}
 
 	public static CharSequence patchSource(int shaderType, CharSequence source) {
-		if (!enabled() || shaderType != GL_VERTEX_SHADER || source == null) return source;
+		if (!enabled() || !isVertex() || source == null) return source;
 		String text = source.toString();
 		if (text.contains(POSITION)) return source;
 		String patched = withPositionWrite(text);
@@ -41,7 +52,7 @@ public final class GlShaderCompat {
 	}
 
 	public static ByteBuffer patchSource(int shaderType, ByteBuffer source) {
-		if (!enabled() || shaderType != GL_VERTEX_SHADER || source == null) return source;
+		if (!enabled() || !isVertex() || source == null) return source;
 		ByteBuffer view = source.duplicate();
 		byte[] bytes = new byte[view.remaining()];
 		view.get(bytes);

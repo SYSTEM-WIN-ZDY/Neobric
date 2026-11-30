@@ -1,14 +1,14 @@
 {
-    "version": "0.3.8",
+    "version": "0.3.9",
     "name": "Neobric",
     "minecraft": "26.2",
     "loader": "Neobric",
     "installer": "kernel-installer.jar",
     "assets": {
-        "kernel-installer.jar": "https://github.com/SYSTEM-WIN-ZDY/Neobric/releases/download/mc-26.2/0.3.8-kernel-installer.jar",
-        "patched-mc-neoforge-26.2.jar": "https://github.com/SYSTEM-WIN-ZDY/Neobric/releases/download/mc-26.2/0.3.8-patched-mc-neoforge-26.2.jar",
-        "neoforge-runtime.jar": "https://github.com/SYSTEM-WIN-ZDY/Neobric/releases/download/mc-26.2/0.3.8-neoforge-runtime.jar",
-        "vanilla-reference-26.2.jar": "https://github.com/SYSTEM-WIN-ZDY/Neobric/releases/download/mc-26.2/0.3.8-vanilla-reference-26.2.jar"
+        "kernel-installer.jar": "https://github.com/SYSTEM-WIN-ZDY/Neobric/releases/download/mc-26.2/0.3.9-kernel-installer.jar",
+        "patched-mc-neoforge-26.2.jar": "https://github.com/SYSTEM-WIN-ZDY/Neobric/releases/download/mc-26.2/0.3.9-patched-mc-neoforge-26.2.jar",
+        "neoforge-runtime.jar": "https://github.com/SYSTEM-WIN-ZDY/Neobric/releases/download/mc-26.2/0.3.9-neoforge-runtime.jar",
+        "vanilla-reference-26.2.jar": "https://github.com/SYSTEM-WIN-ZDY/Neobric/releases/download/mc-26.2/0.3.9-vanilla-reference-26.2.jar"
     },
     "install": {
         "loader": [

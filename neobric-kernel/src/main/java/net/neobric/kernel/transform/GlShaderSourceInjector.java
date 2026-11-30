@@ -35,8 +35,18 @@ public final class GlShaderSourceInjector implements ClassTransformer {
 			if (method.instructions == null) continue;
 			for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
 				if (!(insn instanceof MethodInsnNode call) || call.getOpcode() != Opcodes.INVOKESTATIC) continue;
-				if (!"glShaderSource".equals(call.name)) continue;
 				if (call.owner == null || !call.owner.startsWith("org/lwjgl/opengl/GL")) continue;
+				if ("glCreateShader".equals(call.name) && "(I)I".equals(call.desc)) {
+					// Remember the GLenum (GL_VERTEX_SHADER/GL_FRAGMENT_SHADER) for the following glShaderSource.
+					// The int passed to glShaderSource is the shader object handle, not the type.
+					method.instructions.insertBefore(insn, new InsnNode(Opcodes.DUP));
+					method.instructions.insertBefore(insn, new MethodInsnNode(Opcodes.INVOKESTATIC,
+							HELPER, "noteShaderType", "(I)V", false));
+					method.maxStack += 1;
+					changed = true;
+					continue;
+				}
+				if (!"glShaderSource".equals(call.name)) continue;
 				String patchedDesc = switch (call.desc) {
 					case "(ILjava/lang/CharSequence;)V" -> CHAR_SEQ;
 					case "(ILjava/nio/ByteBuffer;)V" -> BYTE_BUFFER;
