@@ -239,7 +239,7 @@ tasks.register('syncVersionManifest') {
 	inputs.file(file('../version.properties')).withPropertyName('versionProperties')
 	outputs.file(file('../version.json'))
 	doLast {
-		def base = "https://codeberg.org/SYSTEM-WIN-ZDY/Neobric/releases/download/mc-${supportedMc}/${loaderVersion}-"
+		def base = "https://github.com/SYSTEM-WIN-ZDY/Neobric/releases/download/mc-${supportedMc}/${loaderVersion}-"
 		def manifest = [
 			version: loaderVersion,
 			name: 'Neobric',
@@ -414,7 +414,7 @@ if (project.hasProperty('releasePin')) {
 tasks.register('releaseAssets') {
 	description = 'Write build/release/: the jars to attach to a GitHub release + the manifest the installer downloads.'
 	dependsOn 'bundleNeobric'
-	def repo = project.findProperty('releaseRepo') ?: 'https://codeberg.org/SYSTEM-WIN-ZDY/Neobric'
+	def repo = project.findProperty('releaseRepo') ?: 'https://github.com/SYSTEM-WIN-ZDY/Neobric'
 	def outRoot = layout.buildDirectory.dir('release')
 	outputs.dir(outRoot)
 	doLast {
