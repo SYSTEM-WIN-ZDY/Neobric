@@ -432,7 +432,7 @@ public final class MixinRetarget {
 			if (census) {
 				Carried carried = renamedByCarrier(mixin, handler, injector, target, selected, renamed, ats);
 				if (carried == null) continue;
-				if (!carried.called()) {
+				if (!carried.called() && !"off".equalsIgnoreCase(System.getProperty(LIVE_DISPATCHER_PROPERTY, "on"))) {
 					// R8: the renamed body is genuinely dead. Rather than bind where nothing runs, keep the injector on
 					// the live dispatcher and point its component anchors at the dispatcher's own last callback call.
 					List<Rewrite> live = liveDispatcherRewrites(handler.name, ats, selected, renamed);
@@ -462,6 +462,8 @@ public final class MixinRetarget {
 	 * ({@link CarrierRenames#UNCALLED}); it stays where its anchors are gone, and a required one is a loss again.
 	 */
 	static final String UNCALLED_PROPERTY = "neobric.mixinRetarget.renameCensus.uncalled";
+	/** Off: keep the old dead-body move for an injector whose vanilla body was renamed into a method nothing calls. */
+	static final String LIVE_DISPATCHER_PROPERTY = "neobric.mixinRetarget.liveDispatcher";
 
 	/**
 	 * How {@code renamed} carries the body of {@code selected} that a carrier renamed, as far as this injector of a mod
@@ -500,16 +502,9 @@ public final class MixinRetarget {
 			MixinFit.Member want = MixinFit.parseMember(member);
 			// Only a repeated component-accumulation call whose LAST occurrence is anchored is the kind of hook a
 			// dispatcher's final callback call stands for. Everything else keeps the old dead-body move.
-			// The anchored call must be a self-call of the live dispatcher: the carrier's final callback call
-			// stands in for THIS class's component accumulation, not for a call on some unrelated helper.
-			if (want == null || !want.desc().contains("Ljava/util/function/Consumer;")
-					|| !live.name.equals(want.owner())) return null;
-			int inRenamed = 0;
-			for (AbstractInsnNode instruction : renamed.instructions)
-				if (instruction instanceof MethodInsnNode call
-						&& ("L" + call.owner + ";" + call.name + call.desc).equals(member)) inRenamed++;
-			if (inRenamed < 2 || !(MixinFit.value(at, "ordinal") instanceof Number writtenOrdinal)
-					|| writtenOrdinal.intValue() != inRenamed - 1) return null;
+			// A component-accumulation call handing a Consumer is the kind of hook a dispatcher's final callback
+			// call stands in for. Anything else keeps the old dead-body move.
+			if (want == null || !want.desc().contains("Ljava/util/function/Consumer;")) return null;
 			int occurrences = 0;
 			for (AbstractInsnNode instruction : live.instructions)
 				if (instruction instanceof MethodInsnNode call
