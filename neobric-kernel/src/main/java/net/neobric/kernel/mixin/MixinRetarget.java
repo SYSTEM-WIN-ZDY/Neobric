@@ -436,7 +436,7 @@ public final class MixinRetarget {
 					// R8: the renamed body is genuinely dead. Rather than bind where nothing runs, keep the injector on
 					// the live dispatcher and point its component anchors at the dispatcher's own last callback call.
 					List<Rewrite> live = liveDispatcherRewrites(handler.name, ats, selected, renamed);
-					if (live != null) { out.addAll(live); continue; }
+					if (live != null && rebindReallyFits(mixin, live, resolver)) { out.addAll(live); continue; }
 				}
 				// A value the handler shares lives per method: its partners in selected must all move with it.
 				if (shares && !shareGroupMoves(mixin, oneTarget, handler, target, selected, renamed, resolver)) continue;
@@ -479,6 +479,24 @@ public final class MixinRetarget {
 	 * bind itself fail, as R4 asks ({@link #movableWhole}: no captured locals, no slice or {@code @Group}, no sugar but
 	 * the method's arguments and a cancel).
 	 */
+	/**
+	 * Proves a live-dispatcher rebind on the version actually being loaded: apply it to a copy of the mixin and ask
+	 * MixinFit whether every anchor resolves. A rebind that merely LOOKS right on one base but leaves an injector
+	 * unattached on another is worse than the old dead-body move it replaced, so it is declined here.
+	 */
+	private static boolean rebindReallyFits(ClassNode mixin, List<Rewrite> rewrites, Function<String, byte[]> resolver) {
+		try {
+			ClassNode copy = new ClassNode();
+			mixin.accept(copy);
+			apply(copy, new Plan(mixin.name.replace('/', '.'), rewrites));
+			ClassWriter writer = new ClassWriter(0);
+			copy.accept(writer);
+			return MixinFit.evaluate(writer.toByteArray(), resolver).hardUnresolved() == 0;
+		} catch (RuntimeException | LinkageError declined) {
+			return false;
+		}
+	}
+
 	/**
 	 * R8: an injector written against a vanilla body that a carrier moved into a private method nothing calls stays
 	 * on the LIVE dispatcher of the same name and shape. Anchors already made there need no edit; an anchor on a

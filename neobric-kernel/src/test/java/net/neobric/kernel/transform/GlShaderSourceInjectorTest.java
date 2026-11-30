@@ -27,7 +27,8 @@ class GlShaderSourceInjectorTest {
 
 	@Test
 	void transformFeedbackVertexShaderGetsHarmlessPositionWrite() {
-		CharSequence patched = GlShaderCompat.patchSource(GL_VERTEX_SHADER, TF_SHADER);
+		GlShaderCompat.noteShaderType(GL_VERTEX_SHADER);
+		CharSequence patched = GlShaderCompat.patchSource(1, TF_SHADER);
 		assertTrue(patched.toString().contains("gl_Position = vec4(0.0);"));
 		assertTrue(patched.toString().contains("Position_0 = Position;"));
 	}
@@ -35,12 +36,28 @@ class GlShaderSourceInjectorTest {
 	@Test
 	void shadersThatAlreadyWritePositionAreLeftAlone() {
 		String source = "#version 330\nvoid main() { gl_Position = vec4(1.0); }";
-		assertEquals(source, GlShaderCompat.patchSource(GL_VERTEX_SHADER, source).toString());
+		GlShaderCompat.noteShaderType(GL_VERTEX_SHADER);
+		assertEquals(source, GlShaderCompat.patchSource(1, source).toString());
 	}
 
 	@Test
 	void nonVertexShadersAreLeftAlone() {
-		assertEquals(TF_SHADER, GlShaderCompat.patchSource(GL_FRAGMENT_SHADER, TF_SHADER).toString());
+		GlShaderCompat.noteShaderType(GL_FRAGMENT_SHADER);
+		assertEquals(TF_SHADER, GlShaderCompat.patchSource(1, TF_SHADER).toString());
+	}
+
+	@Test
+	void createShaderCallsAreInstrumentedToRecordTheRealType() {
+		byte[] host = hostCallingGlShaderSource();
+		byte[] transformed = new GlShaderSourceInjector().transform("example/mod/ShaderHost", host,
+				new TransformContext(EnvType.CLIENT, false, "named"));
+		ClassNode node = new ClassNode();
+		new ClassReader(transformed).accept(node, 0);
+		boolean noted = false;
+		for (var method : node.methods)
+			for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext())
+				if (insn instanceof MethodInsnNode call && "noteShaderType".equals(call.name)) noted = true;
+		assertTrue(noted);
 	}
 
 	@Test
@@ -86,6 +103,9 @@ class GlShaderSourceInjectorTest {
 		MethodVisitor method = writer.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "compile",
 				"(ILjava/lang/CharSequence;)V", null, null);
 		method.visitCode();
+		method.visitLdcInsn(GL_VERTEX_SHADER);
+		method.visitMethodInsn(Opcodes.INVOKESTATIC, "org/lwjgl/opengl/GL20C", "glCreateShader", "(I)I", false);
+		method.visitInsn(Opcodes.POP);
 		method.visitVarInsn(Opcodes.ILOAD, 0);
 		method.visitVarInsn(Opcodes.ALOAD, 1);
 		method.visitMethodInsn(Opcodes.INVOKESTATIC, "org/lwjgl/opengl/GL20C", "glShaderSource",
