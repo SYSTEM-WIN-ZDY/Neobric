@@ -61,6 +61,8 @@ import net.minecraft.locale.Language;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
@@ -113,8 +115,15 @@ public final class KernelModListScreen extends Screen {
 	public static int rowsBuilt() { return rowsBuilt; }
 
 	public KernelModListScreen(Screen parent) {
-		super(Component.literal("Mods"));
+		super(failureTitle());
 		this.parent = parent;
+	}
+
+	private static Component failureTitle() {
+		int failed = ModCatalog.failures().size();
+		return failed == 0 ? Component.translatable("neobric.screen.mods.title")
+				: Component.translatable("neobric.screen.mods.title").append("  ").append(
+						Component.translatable("neobric.screen.mods.failed_count", failed).withStyle(ChatFormatting.RED));
 	}
 
 	/** The factory shape NeoForge's mods button calls, re-pointed here by ModsButtonRedirector. */
@@ -138,8 +147,8 @@ public final class KernelModListScreen extends Screen {
 	}
 
 	/** Display-only copy of a catalogue row. */
-	private record Display(String id, String name, String version, String authors, String description,
-			String icon, String loader, String status, ModListRows.Row row) { }
+	private record Display(String id, String name, String version, String authors, Component description,
+			String icon, Component loader, Component status, boolean failed, ModListRows.Row row) { }
 
 	@Override
 	protected void init() {
@@ -204,41 +213,53 @@ public final class KernelModListScreen extends Screen {
 		String id = row.id();
 		String version = entry == null ? "" : entry.version();
 		String authors = entry == null ? "" : String.join(", ", entry.authors());
-		String description = entry == null ? row.description() : entry.description();
+		Component description = Component.literal(entry == null ? row.description() : entry.description());
 		String icon = entry == null ? "" : entry.iconPath();
-		String loader = tagLabel(row);
-		if (entry != null && row.kind() == ModListRows.Kind.MOD && !entry.installed()) loader += " (carried)";
-		String status = "";
-		if (entry != null && entry.status() != ModCatalog.Status.OK) {
-			status = entry.status() == ModCatalog.Status.FAILED
-					? "This mod did not finish loading" : "Part of this mod did not run";
-			if (!entry.statusDetail().isEmpty()) status += " \u2014 " + entry.statusDetail();
+		Component loader = loaderLabel(row, entry);
+		boolean failed = entry != null && entry.status() != ModCatalog.Status.OK;
+		MutableComponent status = Component.empty();
+		if (failed) {
+			status = status.append(Component.translatable(entry.status() == ModCatalog.Status.FAILED
+					? "neobric.screen.mods.failed.desc" : "neobric.screen.mods.degraded.desc"));
+			if (!entry.statusDetail().isEmpty()) status = status.append(" \u2014 " + entry.statusDetail());
 			for (CompatibilityFinding f : CompatibilityFindings.all().stream()
 					.filter(f -> f.modId().equals(entry.modId())).limit(3).toList()) {
-				status += "\n[" + FailureReason.of(f).label(false) + "] " + f.detail();
+				status = status.append("\n[" + FailureReason.of(f).label(false) + "] " + f.detail());
 			}
-			if (!status.isEmpty()) status += "\n" + pointer("see .neobric-kernel/load-report.txt");
+			status = status.append("\n" + pointer("see .neobric-kernel/load-report.txt"));
 		}
 		int suspected = (int) CompatibilityFindings.suspected().stream()
 				.filter(f -> entry != null && f.modId().equals(entry.modId())).count();
-		if (suspected > 0) status += "\npossibly (not confirmed): " + suspected
-				+ pointer(" more in .neobric-kernel/compatibility-report.json");
-		String origin = origin(row);
-		if (!origin.isEmpty()) description = origin + "\n\n" + description;
+		if (suspected > 0) status = status.append("\n").append(
+				Component.literal(suspected + pointer(" more in .neobric-kernel/compatibility-report.json")));
+		Component origin = origin(row);
+		if (!origin.getString().isEmpty()) description = origin.copy().append("\n\n").append(description);
 		int unattributed = CompatibilityFindings.unattributed().size();
-		if (row.game() && unattributed > 0) {
-			status += "\n" + pointer(unattributed + " not tied to one mod (see .neobric-kernel/load-report.txt)");
-		}
-		return new Display(id, name, version, authors, description, icon, loader, status, row);
+		if (row.game() && unattributed > 0) status = status.append("\n").append(Component.literal(
+				pointer(unattributed + " not tied to one mod (see .neobric-kernel/load-report.txt)")));
+		return new Display(id, name, version, authors, description, icon, loader, status, failed, row);
 	}
 
-	private static String origin(ModListRows.Row row) {
-		if (row.game()) return "The game itself.";
-		if (row.kind() == ModListRows.Kind.PLATFORM) return "Part of " + row.family().displayName() + " itself.";
+	private static Component loaderLabel(ModListRows.Row row, ModCatalog.Entry entry) {
+		if (row.game()) return Component.translatable("neobric.screen.mods.game");
+		if (row.family() == null) {
+			if (entry != null && entry.refused()) return Component.literal(entry.loaderName());
+			return Component.translatable("neobric.screen.mods.group");
+		}
+		Component loader = Component.literal(row.family().displayName());
+		return entry != null && row.kind() == ModListRows.Kind.MOD && !entry.installed()
+				? loader.copy().append(Component.translatable("neobric.screen.mods.carried")) : loader;
+	}
+
+	private static Component origin(ModListRows.Row row) {
+		if (row.game()) return Component.translatable("neobric.screen.mods.origin.game");
+		if (row.kind() == ModListRows.Kind.PLATFORM) return Component.translatable(
+				"neobric.screen.mods.origin.platform", row.family().displayName());
 		ModCatalog.Entry entry = row.entry();
-		if (entry == null || entry.installed()) return "";
-		return "Carried inside " + (entry.bundledBy().isEmpty() ? "other mods" : entry.bundledBy())
-				+ "; " + entry.loaderName() + ".";
+		if (entry == null || entry.installed()) return Component.empty();
+		if (entry.bundledBy().isEmpty()) return Component.translatable(
+				"neobric.screen.mods.origin.unknown", entry.loaderName());
+		return Component.translatable("neobric.screen.mods.origin.bundled", entry.bundledBy(), entry.loaderName());
 	}
 
 	@Override
@@ -378,9 +399,11 @@ public final class KernelModListScreen extends Screen {
 				int maxWidth = ModsList.this.getRowWidth() - textLeft + left - 4;
 				top += 4;
 				final Language language = Language.getInstance();
-				graphics.text(KernelModListScreen.this.font,
-						language.getVisualOrder(KernelModListScreen.this.font.ellipsize(Component.literal(this.display.name()), maxWidth)),
-						textLeft, top, 0xFFFFFFFF);
+				FormattedText nameText = KernelModListScreen.this.font.ellipsize(Component.literal(this.display.name()), maxWidth);
+				graphics.text(KernelModListScreen.this.font, language.getVisualOrder(nameText), textLeft, top, 0xFFFFFFFF);
+				if (this.display.failed()) graphics.text(KernelModListScreen.this.font,
+						Component.translatable("neobric.screen.mods.failed").withStyle(ChatFormatting.RED),
+						textLeft + KernelModListScreen.this.font.width(nameText) + 2, top, 0xFFFF5555);
 				top += KernelModListScreen.this.font.lineHeight;
 				graphics.text(KernelModListScreen.this.font,
 						language.getVisualOrder(KernelModListScreen.this.font.ellipsize(Component.literal(this.display.version()), maxWidth)),
@@ -531,9 +554,9 @@ public final class KernelModListScreen extends Screen {
 							.withClickEvent(new ClickEvent.CopyToClipboard(display.version()))))
 					.withStyle(ChatFormatting.GRAY));
 			this.idAndVersionWidget.visible = true;
-			if (!display.loader().isEmpty()) {
+			if (!display.loader().getString().isEmpty()) {
 				this.loaderWidget.setMessage(Component.translatable("neoforge.screen.mods.info.authors",
-						Component.literal(display.loader()).withStyle(ChatFormatting.WHITE))
+						display.loader().copy().withStyle(ChatFormatting.WHITE))
 						.withStyle(ChatFormatting.GRAY).withStyle(style -> style.withBold(true)));
 				this.loaderWidget.visible = true;
 			}
@@ -543,12 +566,12 @@ public final class KernelModListScreen extends Screen {
 						.withStyle(ChatFormatting.GRAY).withStyle(style -> style.withBold(true)));
 				this.authorsWidget.visible = true;
 			}
-			this.licenseWidget.setMessage(Component.literal(display.status()).withStyle(ChatFormatting.RED));
-			this.licenseWidget.visible = !display.status().isEmpty();
-			String description = display.description();
-			if (!description.isEmpty() && !description.equals("MISSING DESCRIPTION")) {
+			this.licenseWidget.setMessage(display.status().copy().withStyle(ChatFormatting.RED));
+			this.licenseWidget.visible = !display.status().getString().isEmpty();
+			Component description = display.description();
+			if (!description.getString().isEmpty() && !description.getString().equals("MISSING DESCRIPTION")) {
 				this.separator.visible = true;
-				this.descriptionWidget.setMessage(Component.literal(description));
+				this.descriptionWidget.setMessage(description);
 				this.descriptionWidget.visible = true;
 			}
 			this.configButton.active = KernelModConfigScreens.has(this.selected.row);

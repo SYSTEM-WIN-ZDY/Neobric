@@ -1,0 +1,14 @@
+{
+    "neobric.screen.mods.title": "Mods",
+    "neobric.screen.mods.failed_count": "! {0}",
+    "neobric.screen.mods.failed": "!",
+    "neobric.screen.mods.failed.desc": "This mod did not finish loading",
+    "neobric.screen.mods.degraded.desc": "Part of this mod did not run",
+    "neobric.screen.mods.game": "Game",
+    "neobric.screen.mods.group": "Group",
+    "neobric.screen.mods.carried": " (bundled)",
+    "neobric.screen.mods.origin.game": "The game itself.",
+    "neobric.screen.mods.origin.platform": "Part of {0} itself.",
+    "neobric.screen.mods.origin.bundled": "Bundled inside {0}; {1}.",
+    "neobric.screen.mods.origin.unknown": "Bundled inside other mods; {0}."
+}
