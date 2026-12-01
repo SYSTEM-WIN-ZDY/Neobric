@@ -56,8 +56,26 @@ public final class KernelModLoader {
 	private KernelModLoader() {
 	}
 
+	/**
+	 * Constructed {@code @Mod} instances by id. CreativeCore's Fabric loader keeps its own list of
+	 * {@code ClientLoader}s, but a NeoForge mod (ItemPhysicLite) registers its client init through
+	 * {@code CreativeForgeLoader.registerClient} -> FMLClientSetupEvent, which the Fabric copy of CreativeCore
+	 * never posts. The boot reads this map at client setup to call any such loader exactly once.
+	 */
+	private static final Map<String, Object> INSTANCES = new java.util.concurrent.ConcurrentHashMap<>();
+
+	public static void registerInstance(String modId, Object instance) {
+		if (modId != null && instance != null) INSTANCES.putIfAbsent(modId, instance);
+	}
+
+	public static java.util.Collection<Object> instances() { return INSTANCES.values(); }
+
 	/** A constructed mod and the NeoForge {@code IEventBus} the caller fires {@code RegisterEvent} at. */
-	public record ConstructedMod(String modId, String className, Ecosystem family, Object bus) {}
+	public record ConstructedMod(String modId, String className, Ecosystem family, Object bus, Object instance) {
+		ConstructedMod(String modId, String className, Ecosystem family, Object bus) {
+			this(modId, className, family, bus, null);
+		}
+	}
 
 	/**
 	 * A NeoForge mod's identity: ONE bus and ONE {@code ModContainer} per mod id, shared by every {@code @Mod} class
@@ -117,6 +135,7 @@ public final class KernelModLoader {
 
 	/** Scans + constructs every {@code @Mod} in {@code modJars}. Best-effort per mod. */
 	public static List<ConstructedMod> constructMods(ClassLoader cl, List<Path> modJars, Side side) {
+		INSTANCES.clear();
 		// Phase 1 — scan and ARBITRATE everything first, so the full NeoForge mod set is known before any mod's
 		// constructor runs. A universal jar ships one @Mod per family; only the family that OWNS the jar may
 		// construct, or the same mod initialises once per live ecosystem (see MultiLoaderArbiter).
@@ -1048,7 +1067,8 @@ public final class KernelModLoader {
 			setNeoActiveContainer(cl, null);
 		}
 		NeobricLog.info("[Neobric/ModLoader] constructed @Mod %s (NeoForge, %s) -> %s", modId, info.className, instance);
-		return new ConstructedMod(modId, info.className, info.family, bus);
+		registerInstance(modId, instance);
+		return new ConstructedMod(modId, info.className, info.family, bus, instance);
 	}
 
 	/**

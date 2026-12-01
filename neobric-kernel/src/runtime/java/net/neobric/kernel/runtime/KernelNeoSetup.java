@@ -128,6 +128,9 @@ public final class KernelNeoSetup {
 		// suppressed cause (and NeoForge's own captureException has already logged "Mod '<id>' encountered an error in a
 		// deferred task") and throws at the END: natively that is the "<phase>: Deferred Queue" init task failing, and
 		// the boot stops on it.
+		if (event == ForeignType.FML_CLIENT_SETUP_EVENT)
+			net.neobric.kernel.interop.CreativeCoreClientBridge.callClientLoaders(cl);
+
 		try {
 			NeoDeferredWork.runBlocking(NeoDeferredWork.syncExecutor(cl), queue::runTasks);
 		} catch (Throwable drained) {
