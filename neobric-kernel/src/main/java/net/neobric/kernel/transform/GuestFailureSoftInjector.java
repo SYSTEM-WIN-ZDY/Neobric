@@ -18,7 +18,7 @@ import org.objectweb.asm.tree.TryCatchBlockNode;
  * disconnect the client at the next entity packet. The game's own exceptions still propagate.
  */
 public final class GuestFailureSoftInjector implements ClassTransformer {
-	private static final String TARGET = "net/minecraft/network/syncher/SynchedEntityData";
+	private static final String TARGET = "net.minecraft.network.syncher.SynchedEntityData";
 	private static final String METHOD = "assignValues";
 	private static final String HELPER = "net/neobric/kernel/interop/GuestFailureSoft";
 

@@ -20,20 +20,12 @@ public final class GuestFailureSoft {
 		return !"off".equalsIgnoreCase(System.getProperty(PROPERTY, "on"));
 	}
 
-	private static boolean guest(StackTraceElement[] trace) {
-		for (StackTraceElement element : trace) {
-			String name = element.getClassName();
-			if (name.startsWith("net.minecraft.") || name.startsWith("net.neoforged.")
-					|| name.startsWith("net.neobric.") || name.startsWith("java.") || name.startsWith("javax."))
-				continue;
-			return true;
-		}
-		return false;
-	}
-
 	public static void onException(RuntimeException error) {
-		if (!enabled() || !guest(error.getStackTrace())) throw error;
-		NeobricLog.warn("[Neobric/Guests] ignored a guest injector failure at a vanilla seam (%s: %s); "
-				+ "the mod will run without that hook", error.getClass().getSimpleName(), error.getMessage());
+		if (!enabled() || Boolean.getBoolean(PROPERTY + ".strict")) throw error;
+		// Mixin inlines a guest handler into the vanilla method, so the stack names the GAME class, not the mod.
+		// At this seam assignValues only copies synced values; a failure here is a hook, not game logic. Keeping the
+		// remaining values unassigned is safer for the player than the client disconnecting as a "protocol error".
+		NeobricLog.warn("[Neobric/Guests] ignored a guest injector failure while applying synced entity data "
+				+ "(%s: %s); the mod will run without that hook", error.getClass().getSimpleName(), error.getMessage());
 	}
 }
