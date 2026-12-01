@@ -143,7 +143,7 @@ public final class MixinRetarget {
 	 * (R6) put behind a guard, {@code from} the handler and {@code to} where its body moves; or (R7) given a method of its
 	 * name that takes the replacement's arguments, {@code from} the handler and {@code to} the replacement it selects.
 	 */
-	public enum Element { SELECTOR, AT_TARGET, GUARD, PROJECT, LOCAL_INDEX, AT_ORDINAL }
+	public enum Element { SELECTOR, AT_TARGET, GUARD, PROJECT, LOCAL_INDEX, AT_ORDINAL, AT_KIND, AT_STRIP }
 
 	/** One rewrite inside one handler's injector annotation. */
 	public record Rewrite(String handler, Element element, String from, String to, String why) {
@@ -436,7 +436,13 @@ public final class MixinRetarget {
 					// R8: the renamed body is genuinely dead. Rather than bind where nothing runs, keep the injector on
 					// the live dispatcher and point its component anchors at the dispatcher's own last callback call.
 					List<Rewrite> live = liveDispatcherRewrites(handler.name, ats, selected, renamed);
-					if (live != null && rebindReallyFits(mixin, live, resolver)) { out.addAll(live); continue; }
+					if (live != null) {
+						if (rebindReallyFits(mixin, live, resolver)) { out.addAll(live); continue; }
+						// A cross-class anchor can read as resolvable yet fail to weave. The entry's own TAIL/HEAD is a
+						// target-free point that always binds, so try it before giving up on the dead body.
+						List<Rewrite> simple = tailRebind(handler.name, ats);
+						if (simple != null && rebindReallyFits(mixin, simple, resolver)) { out.addAll(simple); continue; }
+					}
 				}
 				// A value the handler shares lives per method: its partners in selected must all move with it.
 				if (shares && !shareGroupMoves(mixin, oneTarget, handler, target, selected, renamed, resolver)) continue;
@@ -479,6 +485,26 @@ public final class MixinRetarget {
 	 * bind itself fail, as R4 asks ({@link #movableWhole}: no captured locals, no slice or {@code @Group}, no sugar but
 	 * the method's arguments and a cancel).
 	 */
+	/**
+	 * Last resort for a hook whose vanilla body is dead: bind it at the LIVE method's own HEAD/TAIL, which needs no
+	 * cross-class member match. Preserves whether the hook ran before or after vanilla's components.
+	 */
+	private static List<Rewrite> tailRebind(String handler, List<AnnotationNode> ats) {
+		List<Rewrite> out = new ArrayList<>();
+		for (AnnotationNode at : ats) {
+			String value = MixinFit.asString(MixinFit.value(at, "value"));
+			if (value == null) return null;
+			String point = "HEAD".equals(value) ? "HEAD" : "TAIL";
+			String why = "a carrier moved vanilla's body into a method nothing calls; the injector binds at the live "
+					+ "dispatcher's own " + point;
+			out.add(new Rewrite(handler, Element.AT_KIND, value, point, why));
+			out.add(new Rewrite(handler, Element.AT_STRIP, "target", "", why));
+			out.add(new Rewrite(handler, Element.AT_STRIP, "ordinal", "", why));
+			out.add(new Rewrite(handler, Element.AT_STRIP, "shift", "", why));
+		}
+		return out.isEmpty() ? null : out;
+	}
+
 	/**
 	 * Proves a live-dispatcher rebind on the version actually being loaded: apply it to a copy of the mixin and ask
 	 * MixinFit whether every anchor resolves. A rebind that merely LOOKS right on one base but leaves an injector
@@ -1426,6 +1452,28 @@ public final class MixinRetarget {
 								|| !(MixinFit.value(at, "ordinal") instanceof Number n) || n.intValue() != written) continue;
 						for (int i = 0; i + 1 < at.values.size(); i += 2) {
 							if ("ordinal".equals(at.values.get(i))) { at.values.set(i + 1, Integer.parseInt(rewrite.to())); applied++; }
+						}
+					}
+				}
+				continue;
+			}
+			if (rewrite.element() == Element.AT_KIND || rewrite.element() == Element.AT_STRIP) {
+				for (MethodNode m : node.methods) {
+					if (!m.name.equals(rewrite.handler()) && !(m.name + m.desc).equals(rewrite.handler())) continue;
+					AnnotationNode injector = MixinFit.injectorOf(m);
+					if (injector == null) continue;
+					for (AnnotationNode at : MixinFit.atNodes(injector)) {
+						if (at.values == null) continue;
+						if (rewrite.element() == Element.AT_KIND) {
+							for (int i = 0; i + 1 < at.values.size(); i += 2)
+								if ("value".equals(at.values.get(i)) && rewrite.from().equals(at.values.get(i + 1))) {
+									at.values.set(i + 1, rewrite.to()); applied++;
+								}
+						} else {
+							for (int i = at.values.size() - 2; i >= 0; i -= 2)
+								if (rewrite.from().equals(at.values.get(i))) {
+									at.values.remove(i + 1); at.values.remove(i); applied++;
+								}
 						}
 					}
 				}
