@@ -96,6 +96,8 @@ public final class KernelModListScreen extends Screen {
 	private static final int BUTTON_PANEL_HEIGHT = 26;
 
 	private final Screen parent;
+	/** When set, the list shows only mods with injection failures and the pane shows their findings. */
+	private final List<CompatibilityFinding> failures;
 	/** The catalogue rows, converted once into display data so the widgets never touch the boot-side API. */
 	private final List<Display> all = new ArrayList<>();
 	private final List<ModsList.Entry> allEntries = new ArrayList<>();
@@ -115,8 +117,18 @@ public final class KernelModListScreen extends Screen {
 	public static int rowsBuilt() { return rowsBuilt; }
 
 	public KernelModListScreen(Screen parent) {
-		super(failureTitle());
+		this(parent, List.of());
+	}
+
+	private KernelModListScreen(Screen parent, List<CompatibilityFinding> failures) {
+		super(failures.isEmpty() ? failureTitle() : Component.translatable("neobric.screen.mods.failure_title"));
 		this.parent = parent;
+		this.failures = List.copyOf(failures);
+	}
+
+	/** Opens the same list layout over the mods whose injectors failed, with their reasons on the right. */
+	public static KernelModListScreen createFailures(Screen parent, List<CompatibilityFinding> findings) {
+		return new KernelModListScreen(parent, findings);
 	}
 
 	private static Component failureTitle() {
@@ -197,7 +209,17 @@ public final class KernelModListScreen extends Screen {
 
 		this.all.clear();
 		this.allEntries.clear();
-		for (ModListRows.Row row : KernelModConfigScreens.rows()) this.all.add(toDisplay(row));
+		if (!this.failures.isEmpty()) {
+			java.util.Set<String> ids = this.failures.stream().map(CompatibilityFinding::modId)
+					.collect(java.util.stream.Collectors.toSet());
+			for (ModListRows.Row row : KernelModConfigScreens.rows()) {
+				ModCatalog.Entry entry = row.entry();
+				if (entry == null || !ids.contains(entry.modId())) continue;
+				this.all.add(toDisplay(row));
+			}
+		} else {
+			for (ModListRows.Row row : KernelModConfigScreens.rows()) this.all.add(toDisplay(row));
+		}
 		this.all.sort(Comparator.comparing(d -> d.name().toLowerCase(Locale.ROOT)));
 		for (Display display : this.all) this.allEntries.add(this.list.new Entry(display));
 		this.updateModsList();
@@ -218,6 +240,13 @@ public final class KernelModListScreen extends Screen {
 		Component loader = loaderLabel(row, entry);
 		boolean failed = entry != null && entry.status() != ModCatalog.Status.OK;
 		MutableComponent status = Component.empty();
+		if (!this.failures.isEmpty() && entry != null) {
+			for (CompatibilityFinding finding : this.failures) {
+				if (!finding.modId().equals(entry.modId())) continue;
+				status = status.append("\n").append(Component.literal("[" + finding.feature() + "] " + finding.detail()));
+			}
+			return new Display(id, name, version, authors, description, icon, loader, status, true, row);
+		}
 		if (failed) {
 			status = status.append(Component.translatable(entry.status() == ModCatalog.Status.FAILED
 					? "neobric.screen.mods.failed.desc" : "neobric.screen.mods.degraded.desc"));
@@ -277,6 +306,7 @@ public final class KernelModListScreen extends Screen {
 		final TextureManager textures = this.minecraft.getTextureManager();
 		for (ModsList.Entry entry : this.allEntries) if (entry.iconData != null) textures.release(entry.iconData.sprite());
 		this.displayPanel.close();
+		if (!this.failures.isEmpty()) KernelCompatibilityPrompts.noticeClosed();
 		this.minecraft.gui.setScreen(this.parent);
 	}
 
@@ -308,6 +338,20 @@ public final class KernelModListScreen extends Screen {
 	}
 
 	private ImageData loadImage(String type, String modId, String path) {
+		// Boot-side catalogue read the icon straight out of the jar: a Fabric icon at the jar root is not a
+		// resource-domain path and would never resolve through the resource manager.
+		byte[] bundled = net.neobric.api.ModIconRegistry.get(modId);
+		if (bundled != null && bundled.length > 0) {
+			try {
+				NativeImage image = NativeImage.read(new java.io.ByteArrayInputStream(bundled));
+				TextureManager textures = this.minecraft.getTextureManager();
+				Identifier sprite = Identifier.fromNamespaceAndPath("neobric", "mod/" + type + "/" + modId);
+				textures.register(sprite, new DynamicTexture(sprite::toString, image));
+				return new ImageData(sprite, image.getWidth(), image.getHeight());
+			} catch (IOException unreadable) {
+				return null;
+			}
+		}
 		if (path == null || path.isBlank()) return null;
 		List<Identifier> candidates = new ArrayList<>();
 		try {

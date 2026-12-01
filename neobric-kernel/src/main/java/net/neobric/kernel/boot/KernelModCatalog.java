@@ -16,6 +16,7 @@
 
 package net.neobric.kernel.boot;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -33,6 +34,7 @@ import com.electronwill.nightconfig.json.JsonFormat;
 import net.neobric.api.DiscoveredMod;
 import net.neobric.api.Ecosystem;
 import net.neobric.api.ModCatalog;
+import net.neobric.api.ModIconRegistry;
 import net.neobric.kernel.metadata.forge.ForgeModEntry;
 import net.neobric.kernel.metadata.forge.ForgeModsToml;
 import net.neobric.kernel.metadata.forge.ModsTomlParser;
@@ -173,6 +175,20 @@ public final class KernelModCatalog {
 				readFabric(zip, out);
 			} else {
 				readForgeFamily(zip, out);
+			}
+			for (Map.Entry<String, Display> entry : out.entrySet()) {
+				String icon = entry.getValue().icon();
+				if (icon.isEmpty()) continue;
+				for (String path : new String[] {icon, "assets/" + entry.getKey() + "/" + icon, "icon.png"}) {
+					ZipEntry image = zip.getEntry(path);
+					if (image == null) continue;
+					try (InputStream stream = zip.getInputStream(image)) {
+						ModIconRegistry.register(entry.getKey(), stream.readAllBytes());
+					} catch (IOException unreadable) {
+						Caught.expected(unreadable);
+					}
+					break;
+				}
 			}
 		} catch (Throwable t) {
 			Caught.warn(t, "[Neobric/Catalog] no display metadata from %s", source);

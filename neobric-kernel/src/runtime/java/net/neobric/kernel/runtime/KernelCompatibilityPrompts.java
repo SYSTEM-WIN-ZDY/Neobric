@@ -123,7 +123,9 @@ public final class KernelCompatibilityPrompts {
 		activeForLaunch = false;
 		noticeOnly = true;
 		try {
-			prompt = new KernelCompatibilityScreen(failures, 0, false, continued -> answer(minecraft, continued), true);
+			// Same left-list/right-detail layout as the Mods screen: every mod with a failed injection on the
+			// left, its reasons on the right. Closing it acknowledges the notice and keeps the game running.
+			prompt = KernelModListScreen.createFailures(previous, failures);
 			minecraft.gui.setScreen(prompt);
 			NeobricLog.warn("[Neobric/Load] showing a mod-load notice for %d mod(s); the player can ignore and continue",
 					failures.size());
@@ -135,6 +137,15 @@ public final class KernelCompatibilityPrompts {
 			noticeOnly = false;
 			Caught.warn(unavailable, "[Neobric/Load] could not show the mod-load notice; load-report.txt has the details");
 		}
+	}
+
+	/** Called when the failures list is closed: the notice was shown, so it must not be asked again next tick. */
+	public static void noticeClosed() {
+		prompt = null;
+		active = List.of();
+		previous = null;
+		noticeOnly = false;
+		activeForLaunch = false;
 	}
 
 	private static void askAgain() {
