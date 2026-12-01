@@ -484,6 +484,10 @@ public final class MixinOverlapLint {
 		Map<String, List<Overlap>> byModAndId = new LinkedHashMap<>();
 		for (Overlap o : overlaps) {
 			if (!o.rule().conflict) continue;
+			// R3 (an @Overwrite and another mod's injector on the same method) is already reported in the log.
+			// Mixin merges overwrites BEFORE injectors, so the injector does bind to the surviving body; turning
+			// this into a mod-status finding marks a working mod as partly broken. Keep it a log hint only.
+			if (o.rule() == Rule.R3 && !Boolean.getBoolean("neobric.mixinOverlapLint.r3Finding")) continue;
 			byModAndId.computeIfAbsent(o.first().modId() + "\n" + o.id(), k -> new ArrayList<>()).add(o);
 			byModAndId.computeIfAbsent(o.second().modId() + "\n" + o.id(), k -> new ArrayList<>()).add(o);
 		}
