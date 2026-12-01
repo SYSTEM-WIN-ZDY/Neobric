@@ -433,16 +433,11 @@ public final class MixinRetarget {
 				Carried carried = renamedByCarrier(mixin, handler, injector, target, selected, renamed, ats);
 				if (carried == null) continue;
 				if (!carried.called() && !"off".equalsIgnoreCase(System.getProperty(LIVE_DISPATCHER_PROPERTY, "on"))) {
-					// R8: the renamed body is genuinely dead. Rather than bind where nothing runs, keep the injector on
-					// the live dispatcher and point its component anchors at the dispatcher's own last callback call.
-					List<Rewrite> live = liveDispatcherRewrites(handler.name, ats, selected, renamed);
-					if (live != null) {
-						if (rebindReallyFits(mixin, live, resolver)) { out.addAll(live); continue; }
-						// A cross-class anchor can read as resolvable yet fail to weave. The entry's own TAIL/HEAD is a
-						// target-free point that always binds, so try it before giving up on the dead body.
-						List<Rewrite> simple = tailRebind(handler.name, ats);
-						if (simple != null && rebindReallyFits(mixin, simple, resolver)) { out.addAll(simple); continue; }
-					}
+					// The renamed body is genuinely dead. Bind the injector at the LIVE method's own HEAD/TAIL: a
+					// cross-class member anchor only reads as resolvable to our census; Mixin can still decline to
+					// weave it. A target-free point always binds, which is what a player actually needs here.
+					List<Rewrite> simple = tailRebind(handler.name, ats, selected);
+					if (simple != null && rebindReallyFits(mixin, simple, resolver)) { out.addAll(simple); continue; }
 				}
 				// A value the handler shares lives per method: its partners in selected must all move with it.
 				if (shares && !shareGroupMoves(mixin, oneTarget, handler, target, selected, renamed, resolver)) continue;
@@ -489,7 +484,13 @@ public final class MixinRetarget {
 	 * Last resort for a hook whose vanilla body is dead: bind it at the LIVE method's own HEAD/TAIL, which needs no
 	 * cross-class member match. Preserves whether the hook ran before or after vanilla's components.
 	 */
-	private static List<Rewrite> tailRebind(String handler, List<AnnotationNode> ats) {
+	private static List<Rewrite> tailRebind(String handler, List<AnnotationNode> ats, MethodNode live) {
+		// Only a real component dispatcher (several calls taking the same callback type) has a meaningful TAIL
+		// hook; a single-body method has nothing to rebind and keeps the old dead-body report.
+		int callbacks = 0;
+		for (AbstractInsnNode insn : live.instructions)
+			if (insn instanceof MethodInsnNode call && call.desc.contains("Ljava/util/function/Consumer;")) callbacks++;
+		if (callbacks < 2) return null;
 		List<Rewrite> out = new ArrayList<>();
 		for (AnnotationNode at : ats) {
 			String value = MixinFit.asString(MixinFit.value(at, "value"));

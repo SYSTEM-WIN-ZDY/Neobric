@@ -208,14 +208,16 @@ class MixinRetargetRenamedBodyStagedTest {
 		assertEquals(1, before.hardUnresolved(), before.reason());
 
 		MixinRetarget.Plan plan = MixinRetarget.plan(MixinFit.parse(malilib), resolver);
-		assertEquals(2, plan.rewrites().size(), plan.describe());
+		assertEquals(4, plan.rewrites().size(), plan.describe());
 		for (MixinRetarget.Rewrite rewrite : plan.rewrites()) {
 			assertEquals("onGetTooltipComponentsLast", rewrite.handler());
 			org.junit.jupiter.api.Assertions.assertTrue(rewrite.why().contains("nothing calls"), rewrite.why());
 		}
-		MixinRetarget.Rewrite target = plan.rewrites().stream()
-				.filter(r -> r.element() == MixinRetarget.Element.AT_TARGET).findFirst().orElseThrow();
-		org.junit.jupiter.api.Assertions.assertTrue(target.to().contains("addDetailsToTooltipTail"), target.to());
+		MixinRetarget.Rewrite kind = plan.rewrites().stream()
+				.filter(r -> r.element() == MixinRetarget.Element.AT_KIND).findFirst().orElseThrow();
+		assertEquals("TAIL", kind.to());
+		org.junit.jupiter.api.Assertions.assertTrue(plan.rewrites().stream()
+				.anyMatch(r -> r.element() == MixinRetarget.Element.AT_STRIP && "target".equals(r.from())));
 		MixinFit.Result after = MixinFit.evaluate(MixinRetarget.rewritten(malilib, plan), resolver);
 		assertEquals(0, after.hardUnresolved(), after.reason());
 
