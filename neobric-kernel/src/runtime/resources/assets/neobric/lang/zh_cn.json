@@ -13,5 +13,6 @@
     "neobric.screen.mods.origin.unknown": "内置于其它模组；{0}。",
     "neobric.screen.mods.failure_title": "注入失败",
     "neobric.screen.mods.continue": "继续",
-    "neobric.screen.mods.quit": "退出"
+    "neobric.screen.mods.quit": "退出",
+    "neobric.screen.mods.loader": "加载器：{0}"
 }
