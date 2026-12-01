@@ -11,5 +11,7 @@
     "neobric.screen.mods.origin.platform": "Part of {0} itself.",
     "neobric.screen.mods.origin.bundled": "Bundled inside {0}; {1}.",
     "neobric.screen.mods.origin.unknown": "Bundled inside other mods; {0}.",
-    "neobric.screen.mods.failure_title": "Injection failures"
+    "neobric.screen.mods.failure_title": "Injection failures",
+    "neobric.screen.mods.continue": "Continue",
+    "neobric.screen.mods.quit": "Quit"
 }

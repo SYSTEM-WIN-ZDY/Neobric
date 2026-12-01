@@ -98,6 +98,8 @@ public final class KernelModListScreen extends Screen {
 	private final Screen parent;
 	/** When set, the list shows only mods with injection failures and the pane shows their findings. */
 	private final List<CompatibilityFinding> failures;
+	/** True when this list asks a required-loss question; false for an ignorable notice. */
+	private final boolean promptForLaunch;
 	/** The catalogue rows, converted once into display data so the widgets never touch the boot-side API. */
 	private final List<Display> all = new ArrayList<>();
 	private final List<ModsList.Entry> allEntries = new ArrayList<>();
@@ -117,18 +119,24 @@ public final class KernelModListScreen extends Screen {
 	public static int rowsBuilt() { return rowsBuilt; }
 
 	public KernelModListScreen(Screen parent) {
-		this(parent, List.of());
+		this(parent, List.of(), false);
 	}
 
-	private KernelModListScreen(Screen parent, List<CompatibilityFinding> failures) {
+	private KernelModListScreen(Screen parent, List<CompatibilityFinding> failures, boolean promptForLaunch) {
 		super(failures.isEmpty() ? failureTitle() : Component.translatable("neobric.screen.mods.failure_title"));
 		this.parent = parent;
 		this.failures = List.copyOf(failures);
+		this.promptForLaunch = promptForLaunch;
 	}
 
 	/** Opens the same list layout over the mods whose injectors failed, with their reasons on the right. */
 	public static KernelModListScreen createFailures(Screen parent, List<CompatibilityFinding> findings) {
-		return new KernelModListScreen(parent, findings);
+		return new KernelModListScreen(parent, findings, false);
+	}
+
+	/** The same list as a required-loss question: Continue accepts, Quit declines. */
+	public static KernelModListScreen createPrompt(Screen parent, List<CompatibilityFinding> findings, boolean forLaunch, int more) {
+		return new KernelModListScreen(parent, findings, forLaunch);
 	}
 
 	private static Component failureTitle() {
@@ -173,6 +181,12 @@ public final class KernelModListScreen extends Screen {
 		footer.addChild(Button.builder(Component.translatable("neoforge.screen.mods.button.open_folder"),
 				ignored -> openPath(net.neoforged.fml.loading.FMLPaths.MODSDIR.get())).build());
 		footer.addChild(Button.builder(CommonComponents.GUI_BACK, ignored -> this.onClose()).build());
+		if (!this.failures.isEmpty()) {
+			footer.addChild(Button.builder(Component.translatable("neobric.screen.mods.continue"),
+					ignored -> KernelCompatibilityPrompts.answerFromScreen(this.minecraft, true)).build());
+			footer.addChild(Button.builder(Component.translatable("neobric.screen.mods.quit"),
+					ignored -> KernelCompatibilityPrompts.answerFromScreen(this.minecraft, false)).build());
+		}
 
 		final GridLayout contentBase = this.layout.addToContents(new GridLayout()).columnSpacing(-3);
 		contentBase.defaultCellSetting().alignVerticallyTop().alignHorizontallyCenter().padding(0);
@@ -306,7 +320,7 @@ public final class KernelModListScreen extends Screen {
 		final TextureManager textures = this.minecraft.getTextureManager();
 		for (ModsList.Entry entry : this.allEntries) if (entry.iconData != null) textures.release(entry.iconData.sprite());
 		this.displayPanel.close();
-		if (!this.failures.isEmpty()) KernelCompatibilityPrompts.noticeClosed();
+		if (!this.failures.isEmpty()) KernelCompatibilityPrompts.answerFromScreen(this.minecraft, !this.promptForLaunch);
 		this.minecraft.gui.setScreen(this.parent);
 	}
 

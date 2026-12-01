@@ -86,8 +86,7 @@ public final class KernelCompatibilityPrompts {
 		activeForLaunch = shown.stream().anyMatch(CompatibilityDecision::askedInGameForTheLaunch);
 		noticeOnly = false;
 		try {
-			prompt = new KernelCompatibilityScreen(shown, pending.size() - shown.size(), activeForLaunch,
-					continued -> answer(minecraft, continued));
+			prompt = KernelModListScreen.createPrompt(previous, shown, activeForLaunch, pending.size() - shown.size());
 			minecraft.gui.setScreen(prompt);
 			NeobricLog.info("[Neobric/Compatibility] asking in the game about %d required feature loss(es)%s",
 					shown.size(), activeForLaunch ? " the launch could not ask about in a window" : "");
@@ -137,6 +136,16 @@ public final class KernelCompatibilityPrompts {
 			noticeOnly = false;
 			Caught.warn(unavailable, "[Neobric/Load] could not show the mod-load notice; load-report.txt has the details");
 		}
+	}
+
+	/** The unified failures list's Continue/Quit buttons feed the same decision path as the old prompt. */
+	public static void answerFromScreen(boolean continued) {
+		answer(Minecraft.getInstance(), continued);
+	}
+
+	/** Same decision with the owning client supplied, so a screen never answers on another client's behalf. */
+	public static void answerFromScreen(Minecraft minecraft, boolean continued) {
+		answer(minecraft, continued);
 	}
 
 	/** Called when the failures list is closed: the notice was shown, so it must not be asked again next tick. */
