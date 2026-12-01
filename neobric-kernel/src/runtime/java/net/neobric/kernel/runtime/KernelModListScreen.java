@@ -178,14 +178,16 @@ public final class KernelModListScreen extends Screen {
 
 		final LinearLayout footer = this.layout.addToFooter(new LinearLayout(0, 0, Orientation.HORIZONTAL));
 		footer.spacing(4).defaultCellSetting().paddingTop(5);
-		footer.addChild(Button.builder(Component.translatable("neoforge.screen.mods.button.open_folder"),
-				ignored -> openPath(net.neoforged.fml.loading.FMLPaths.MODSDIR.get())).build());
-		footer.addChild(Button.builder(CommonComponents.GUI_BACK, ignored -> this.onClose()).build());
-		if (!this.failures.isEmpty()) {
-			footer.addChild(Button.builder(Component.translatable("neobric.screen.mods.continue"),
-					ignored -> KernelCompatibilityPrompts.answerFromScreen(this.minecraft, true)).build());
+		if (this.failures.isEmpty()) {
+			footer.addChild(Button.builder(Component.translatable("neoforge.screen.mods.button.open_folder"),
+					ignored -> openPath(net.neoforged.fml.loading.FMLPaths.MODSDIR.get())).build());
+			footer.addChild(Button.builder(CommonComponents.GUI_BACK, ignored -> this.onClose()).build());
+		} else {
+			// The failures screen is a decision, not a browser: only Continue and Quit belong at the bottom.
 			footer.addChild(Button.builder(Component.translatable("neobric.screen.mods.quit"),
 					ignored -> KernelCompatibilityPrompts.answerFromScreen(this.minecraft, false)).build());
+			footer.addChild(Button.builder(Component.translatable("neobric.screen.mods.continue"),
+					ignored -> KernelCompatibilityPrompts.answerFromScreen(this.minecraft, true)).build());
 		}
 
 		final GridLayout contentBase = this.layout.addToContents(new GridLayout()).columnSpacing(-3);
@@ -541,6 +543,11 @@ public final class KernelModListScreen extends Screen {
 			this.configButton = buttons.addChild(Button.builder(
 					Component.translatable("neoforge.screen.mods.button.config"), ignored -> this.openConfig())
 					.size(buttonWidth, Button.DEFAULT_HEIGHT).build());
+			if (!KernelModListScreen.this.failures.isEmpty()) {
+				this.homepageButton.visible = false;
+				this.issuesButton.visible = false;
+				this.configButton.visible = false;
+			}
 			this.reset();
 		}
 
@@ -613,9 +620,9 @@ public final class KernelModListScreen extends Screen {
 					.withStyle(ChatFormatting.GRAY));
 			this.idAndVersionWidget.visible = true;
 			if (!display.loader().getString().isEmpty()) {
-				this.loaderWidget.setMessage(Component.translatable("neoforge.screen.mods.info.authors",
+				this.loaderWidget.setMessage(Component.translatable("neobric.screen.mods.loader",
 						display.loader().copy().withStyle(ChatFormatting.WHITE))
-						.withStyle(ChatFormatting.GRAY).withStyle(style -> style.withBold(true)));
+						.withStyle(ChatFormatting.GRAY));
 				this.loaderWidget.visible = true;
 			}
 			if (!display.authors().isEmpty()) {

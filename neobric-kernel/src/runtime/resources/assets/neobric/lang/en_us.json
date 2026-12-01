@@ -13,5 +13,6 @@
     "neobric.screen.mods.origin.unknown": "Bundled inside other mods; {0}.",
     "neobric.screen.mods.failure_title": "Injection failures",
     "neobric.screen.mods.continue": "Continue",
-    "neobric.screen.mods.quit": "Quit"
+    "neobric.screen.mods.quit": "Quit",
+    "neobric.screen.mods.loader": "Loader: {0}"
 }
