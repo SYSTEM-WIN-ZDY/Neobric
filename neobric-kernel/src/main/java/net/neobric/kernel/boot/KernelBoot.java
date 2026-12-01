@@ -464,6 +464,9 @@ public final class KernelBoot {
 		if (!"off".equalsIgnoreCase(System.getProperty(net.neobric.kernel.interop.GlShaderCompat.PROPERTY, "on"))) {
 			chain.register(TransformPhase.COREMOD, new net.neobric.kernel.transform.GlShaderSourceInjector());
 		}
+		// A third-party hook that throws inside synced-data handling used to disconnect every player as a
+		// "protocol error"; guest-originated exceptions are logged and skipped at this seam instead.
+		chain.register(TransformPhase.COREMOD, new net.neobric.kernel.transform.GuestFailureSoftInjector());
 		// A plugin that reaches its mod's platform provider while Mixin prepares configs no longer defines game classes
 		// by verifying that provider: NeobricClassLoader defers those checks for any class defined inside a weave.
 		// See VerifierTypeDeferral.
