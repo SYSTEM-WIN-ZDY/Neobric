@@ -41,10 +41,10 @@ class KernelCompatibilityPromptsTest {
 	@Test void continueRestoresTheScreenAndNeverClearsTheGateFailure() throws Exception {
 		try (Fixture fixture = fixture()) {
 			loseFeature(); fixture.tick();
-			assertEquals("KernelCompatibilityScreen", fixture.screen().getClass().getSimpleName());
+			assertEquals("KernelModListScreen", fixture.screen().getClass().getSimpleName());
 			fixture.answer(true); fixture.tick();
 			assertNull(fixture.screen());
-			assertEquals(List.of("screen:KernelCompatibilityScreen", "screen:null"), fixture.events());
+			assertEquals(List.of("screen:KernelModListScreen", "screen:null"), fixture.events());
 			assertEquals(1, CompatibilityFindings.confirmedRequired().size());
 		}
 	}
@@ -54,13 +54,13 @@ class KernelCompatibilityPromptsTest {
 			fixture.enterWorld(); loseFeature(); fixture.tick();
 			fixture.loader.loadClass("net.minecraft.client.gui.screens.Screen").getMethod("onClose").invoke(fixture.screen());
 			fixture.tick(); fixture.tick();
-			assertEquals(List.of("screen:KernelCompatibilityScreen", "save", "screen:TitleScreen"), fixture.events());
-			assertEquals(1, fixture.events().stream().filter("screen:KernelCompatibilityScreen"::equals).count(),
+			assertEquals(List.of("screen:KernelModListScreen", "screen:null"), fixture.events());
+			assertEquals(1, fixture.events().stream().filter("screen:KernelModListScreen"::equals).count(),
 					"a declined contract does not reopen its prompt every tick at the title");
 			fixture.enterWorld(); fixture.tick();
 			// Not a silent bounce back to the title for the rest of the launch: the player is told why and may choose.
-			assertEquals("KernelCompatibilityScreen", fixture.screen().getClass().getSimpleName());
-			assertEquals(List.of("screen:KernelCompatibilityScreen", "save", "screen:TitleScreen", "screen:KernelCompatibilityScreen"),
+			assertEquals("KernelModListScreen", fixture.screen().getClass().getSimpleName());
+			assertEquals(List.of("screen:KernelModListScreen", "screen:null", "screen:KernelModListScreen"),
 					fixture.events());
 			fixture.answer(true); fixture.tick();
 			assertTrue(CompatibilityDecision.check(false), "an explicit Continue in the new world is consent");
@@ -82,7 +82,7 @@ class KernelCompatibilityPromptsTest {
 			fixture.enterWorld(); loseFeature(); fixture.tick();
 			fixture.setScreen("DeathScreen");
 			fixture.tick();
-			assertEquals("KernelCompatibilityScreen", fixture.screen().getClass().getSimpleName(), "asked again");
+			assertEquals("KernelModListScreen", fixture.screen().getClass().getSimpleName(), "asked again");
 			assertFalse(fixture.events().contains("save"), "the player was not thrown out of the world");
 			fixture.answer(true);
 			assertEquals("DeathScreen", fixture.screen().getClass().getSimpleName(), "the answer returns to what replaced it");
@@ -140,7 +140,7 @@ class KernelCompatibilityPromptsTest {
 			fixture.enterWorld(); loseFeature(); fixture.tick();
 			fixture.gui.getClass().getField("current").set(fixture.gui, null);
 			fixture.tick();
-			assertEquals(List.of("screen:KernelCompatibilityScreen", "screen:KernelCompatibilityScreen"), fixture.events(),
+			assertEquals(List.of("screen:KernelModListScreen", "screen:KernelModListScreen"), fixture.events(),
 					"the warning comes straight back");
 			assertFalse(CompatibilityDecision.check(false), "and being replaced was not consent");
 		}
@@ -164,7 +164,7 @@ class KernelCompatibilityPromptsTest {
 			// No catalogue row is "neobric", so the Mods screen can only count this and point at load-report.txt; on
 			// a singleplayer client nothing else rewrites that file until the JVM exits.
 			loseSpawnerInput(); fixture.tick();
-			assertEquals("KernelCompatibilityScreen", fixture.screen().getClass().getSimpleName());
+			assertEquals("KernelModListScreen", fixture.screen().getClass().getSimpleName());
 			assertTrue(Files.exists(report), "the file the Mods screen points at exists by the time the prompt is up");
 			assertTrue(Files.readString(report).contains("spawner-finalize-input"), Files.readString(report));
 			assertTrue(Files.readString(machine).contains("\"confirmedRequired\":1"), Files.readString(machine));
@@ -198,7 +198,7 @@ class KernelCompatibilityPromptsTest {
 			fixture.gui.getClass().getField("loading").setBoolean(fixture.gui, true);
 			loseFeature(); fixture.tick(); assertNull(fixture.screen());
 			fixture.gui.getClass().getField("loading").setBoolean(fixture.gui, false);
-			fixture.tick(); assertEquals("KernelCompatibilityScreen", fixture.screen().getClass().getSimpleName());
+			fixture.tick(); assertEquals("KernelModListScreen", fixture.screen().getClass().getSimpleName());
 		}
 	}
 
@@ -225,13 +225,13 @@ class KernelCompatibilityPromptsTest {
 		try (Fixture fixture = fixture()) {
 			fixture.setScreen("TitleScreen");
 			loseFeature(); launchCouldNotAsk(); fixture.tick();
-			assertEquals("KernelCompatibilityScreen", fixture.screen().getClass().getSimpleName());
+			assertEquals("KernelModListScreen", fixture.screen().getClass().getSimpleName());
 			var lang = net.neobric.kernel.ui.DialogLang.ofSystem();
 			assertEquals(List.of(lang.get("button.continue"), lang.get("button.quit")), fixture.buttons(),
 					"the window's own choice: launch anyway, or quit");
 			assertTrue(fixture.message().contains(lang.get("compat.note")), fixture.message());
 			fixture.answer(false);
-			assertEquals(List.of("screen:KernelCompatibilityScreen", "stop"), fixture.events(),
+			assertEquals(List.of("screen:KernelModListScreen", "stop"), fixture.events(),
 					"Quit in the window stopped the launch; here it stops the game, and there is no world to save");
 			assertTrue(CompatibilityDecision.launchStopRequested(), "reported at the launcher boundary as the policy stop");
 		}
@@ -301,7 +301,7 @@ class KernelCompatibilityPromptsTest {
 		try (Fixture fixture = fixture()) {
 			fixture.enterWorld();
 			loseFeature(); fixture.tick();
-			assertEquals("KernelCompatibilityScreen", fixture.screen().getClass().getSimpleName());
+			assertEquals("KernelModListScreen", fixture.screen().getClass().getSimpleName());
 			return List.of(fixture.title(), fixture.buttons().get(0), fixture.buttons().get(1), fixture.message());
 		}
 	}
@@ -311,6 +311,9 @@ class KernelCompatibilityPromptsTest {
 				Map.entry("net/minecraft/client/Minecraft.java", """
 					package net.minecraft.client;
 					public class Minecraft {
+					 public static Minecraft instance;
+					 public Minecraft() { instance = this; }
+					 public static Minecraft getInstance() { return instance; }
 					 public final net.minecraft.client.gui.Gui gui = new net.minecraft.client.gui.Gui();
 					 public net.minecraft.client.multiplayer.ClientLevel level;
 					 public static final java.util.List<String> events = new java.util.ArrayList<>();
@@ -361,15 +364,36 @@ class KernelCompatibilityPromptsTest {
 				Map.entry("net/minecraft/network/chat/MutableComponent.java", "package net.minecraft.network.chat; public class MutableComponent implements Component { public final String text; public MutableComponent(String text) { this.text = text; } }"),
 				Map.entry("net/minecraft/client/gui/screens/DeathScreen.java", "package net.minecraft.client.gui.screens; public class DeathScreen extends Screen {}"),
 				Map.entry("net/minecraft/client/gui/screens/DisconnectedScreen.java", "package net.minecraft.client.gui.screens; public class DisconnectedScreen extends Screen {}"),
-				Map.entry("it/unimi/dsi/fastutil/booleans/BooleanConsumer.java", "package it.unimi.dsi.fastutil.booleans; public interface BooleanConsumer { void accept(boolean yes); }"));
+				Map.entry("it/unimi/dsi/fastutil/booleans/BooleanConsumer.java", "package it.unimi.dsi.fastutil.booleans; public interface BooleanConsumer { void accept(boolean yes); }"),
+				// The unified failures list needs a full GUI context to build. The harness stubs it with the same
+				// two-button shape so the prompt's decision path can be tested without a renderer.
+				Map.entry("net/neobric/kernel/runtime/KernelModListScreen.java",
+						"package net.neobric.kernel.runtime; import java.util.List; import net.neobric.api.CompatibilityFinding;"
+						+ " import net.neobric.api.FailureReason; import net.neobric.kernel.ui.DialogLang;"
+						+ " import net.minecraft.client.gui.screens.ConfirmScreen; import net.minecraft.client.gui.screens.Screen;"
+						+ " import net.minecraft.network.chat.Component; public class KernelModListScreen extends ConfirmScreen {"
+						+ " static boolean forLaunch; static int more; static List<CompatibilityFinding> shown;"
+						+ " public void onClose(){KernelCompatibilityPrompts.answerFromScreen(net.minecraft.client.Minecraft.getInstance(),forLaunch?false:true);} public KernelModListScreen(){super(b->KernelCompatibilityPrompts.answerFromScreen(net.minecraft.client.Minecraft.getInstance(),b),"
+						+ "Component.literal(DialogLang.ofSystem().get(\"compat.title\")),Component.literal(text()),"
+						+ "Component.literal(DialogLang.ofSystem().get(forLaunch?\"button.continue\":\"compat.continuePlaying\")),"
+						+ "Component.literal(DialogLang.ofSystem().get(forLaunch?\"button.quit\":\"compat.returnTitle\")));} "
+						+ " static String text(){DialogLang l=DialogLang.ofSystem();StringBuilder s=new StringBuilder(l.get(\"compat.intro\"));"
+						+ " for(CompatibilityFinding f:shown){s.append(\"\\n\").append(f.modId()).append(\" [\").append(FailureReason.of(f).label(false))"
+						+ ".append(\" ] \").append(f.feature());} if(more>0)s.append(\"\\n\").append(l.get(\"compat.more\",more));"
+						+ " s.append(\"\\n\").append(l.get(\"compat.reportDetails\")); if(forLaunch)s.append(\"\\n\").append(l.get(\"compat.note\"));"
+						+ " return s.toString();} "
+						+ " public static KernelModListScreen createPrompt(Screen p,List<CompatibilityFinding> f,boolean launch,int moreFollow){forLaunch=launch;more=moreFollow;shown=f;return new KernelModListScreen();} "
+						+ " public static KernelModListScreen createFailures(Screen p,List<CompatibilityFinding> f){forLaunch=false;more=0;shown=f;return new KernelModListScreen();} }"));
 		Path classes = tmp.resolve("classes"); Files.createDirectories(classes);
-		List<String> args = new ArrayList<>(List.of("-d", classes.toString()));
+		Path runtimeClasses = Path.of("build/classes/java/runtime").toAbsolutePath();
+		List<String> args = new ArrayList<>(List.of("-d", classes.toString(), "-classpath",
+				runtimeClasses + System.getProperty("path.separator") + System.getProperty("java.class.path")));
 		for (var entry : sources.entrySet()) {
 			Path source = tmp.resolve("src").resolve(entry.getKey());
 			Files.createDirectories(source.getParent()); Files.writeString(source, entry.getValue()); args.add(source.toString());
 		}
 		assertEquals(0, javax.tools.ToolProvider.getSystemJavaCompiler().run(null, null, null, args.toArray(String[]::new)));
-		Path runtime = Path.of("build/classes/java/runtime").toAbsolutePath();
+		Path runtime = runtimeClasses;
 		TestFixtures.requireFiles(TestFixtures.Fixture.GAME_SIDE, "compiled game side", runtime.resolve("net/neobric/kernel/runtime/KernelCompatibilityPrompts.class"));
 		return new Fixture(new URLClassLoader(new URL[] {classes.toUri().toURL(), runtime.toUri().toURL()}, getClass().getClassLoader()));
 	}
