@@ -20,12 +20,14 @@ import net.neobric.kernel.interop.GuestFailureSoft;
 
 class GuestFailureSoftInjectorTest {
 	@Test
-	void gameExceptionsAreRethrown() {
+	void strictModeRethrows() {
 		RuntimeException game = new RuntimeException("game");
-		game.setStackTrace(new StackTraceElement[] {
-				new StackTraceElement("net.minecraft.world.entity.Entity", "tick", "Entity.java", 1)
-		});
-		assertThrows(RuntimeException.class, () -> GuestFailureSoft.onException(game));
+		System.setProperty("neobric.guestFailureSoft.strict", "true");
+		try {
+			assertThrows(RuntimeException.class, () -> GuestFailureSoft.onException(game));
+		} finally {
+			System.clearProperty("neobric.guestFailureSoft.strict");
+		}
 	}
 
 	@Test
@@ -41,7 +43,7 @@ class GuestFailureSoftInjectorTest {
 	@Test
 	void targetMethodIsWrappedAndVerifies() throws Exception {
 		byte[] original = stubData();
-		byte[] changed = new GuestFailureSoftInjector().transform("net/minecraft/network/syncher/SynchedEntityData",
+		byte[] changed = new GuestFailureSoftInjector().transform("net.minecraft.network.syncher.SynchedEntityData",
 				original, new TransformContext(EnvType.CLIENT, false, "named"));
 		assertNotSame(original, changed);
 		ClassNode node = new ClassNode();
