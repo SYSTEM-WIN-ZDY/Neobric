@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 **One Minecraft instance that runs Fabric mods, Forge mods and NeoForge mods at the same time.**
 
-Version 0.3.0 · Minecraft 26.2
+Version 0.3.17 · Minecraft 26.2
 
 ## What it does
 
@@ -63,9 +63,9 @@ usual, for example Fabric API for most Fabric mods.
 
    | You are on | Download |
    | --- | --- |
-   | Windows | `neobric-kernel-installer-0.3.0.jar` **and** `Neobric-Installer.bat` |
-   | macOS | `neobric-kernel-installer-0.3.0.jar` **and** `Neobric-Installer.command` |
-   | Linux | `neobric-kernel-installer-0.3.0.jar` (run it with `java -jar`) |
+   | Windows | `neobric-kernel-installer-0.3.17.jar` **and** `Neobric-Installer.bat` |
+   | macOS | `neobric-kernel-installer-0.3.17.jar` **and** `Neobric-Installer.command` |
+   | Linux | `neobric-kernel-installer-0.3.17.jar` (run it with `java -jar`) |
 
 3. **Double-click the `.bat` (Windows) or the `.command` (macOS).** It looks for Java, including the copy
    a launcher keeps in the usual Minecraft folder, and starts the installer with it. On some Windows PCs,
@@ -104,7 +104,7 @@ usual, for example Fabric API for most Fabric mods.
 > looks, and writes nothing:
 >
 > ```bash
-> java -jar neobric-kernel-installer-0.3.0.jar --doctor
+> java -jar neobric-kernel-installer-0.3.17.jar --doctor
 > ```
 
 ### Where to put mods

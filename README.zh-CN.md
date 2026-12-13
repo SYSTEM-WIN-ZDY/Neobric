@@ -4,7 +4,7 @@
 
 **一个 Minecraft 实例，同时运行 Fabric mod、Forge mod 和 NeoForge mod。**
 
-版本 0.3.0 · Minecraft 26.2
+版本 0.3.17 · Minecraft 26.2
 
 ## 它能做什么
 
@@ -38,9 +38,9 @@ Connector 已经很成熟，Neobric 还不是，所以如果 Connector 已经能
 
    | 你的系统 | 下载 |
    | --- | --- |
-   | Windows | `neobric-kernel-installer-0.3.0.jar` **和** `Neobric-Installer.bat` |
-   | macOS | `neobric-kernel-installer-0.3.0.jar` **和** `Neobric-Installer.command` |
-   | Linux | `neobric-kernel-installer-0.3.0.jar`（用 `java -jar` 运行） |
+   | Windows | `neobric-kernel-installer-0.3.17.jar` **和** `Neobric-Installer.bat` |
+   | macOS | `neobric-kernel-installer-0.3.17.jar` **和** `Neobric-Installer.command` |
+   | Linux | `neobric-kernel-installer-0.3.17.jar`（用 `java -jar` 运行） |
 
 3. **双击 `.bat`（Windows）或 `.command`（macOS）。** 它会查找 Java，包括启动器放在默认 Minecraft 文件夹里的那一份，然后用它启动安装器。在某些 Windows 电脑上，直接双击 jar 只会闪一下黑窗口，这是因为 Windows 曾被设置成用一种行不通的方式打开 `.jar` 文件；用脚本就能避开这个问题。如果双击 jar 确实打开了安装器窗口，那也没问题：是同一个安装器。
 
@@ -65,7 +65,7 @@ Connector 已经很成熟，Neobric 还不是，所以如果 Connector 已经能
 > 想在点击 Install 之前先检查一下你的电脑？在 jar 所在的文件夹里运行这条命令。它只做检查，不写入任何东西：
 >
 > ```bash
-> java -jar neobric-kernel-installer-0.3.0.jar --doctor
+> java -jar neobric-kernel-installer-0.3.17.jar --doctor
 > ```
 
 ### mod 放在哪里
