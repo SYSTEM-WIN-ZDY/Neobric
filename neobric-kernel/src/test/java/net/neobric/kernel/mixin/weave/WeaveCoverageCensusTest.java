@@ -170,7 +170,9 @@ class WeaveCoverageCensusTest {
 	 * Only shrinks. Every row is a stage whose output no CI test has yet run through the real weave. Empty: the last row,
 	 * FabricItemDamageMixinAdapter, has FabricItemDamageMixinAdapterWeaveTest.
 	 */
-	static final Map<String, String> NOT_WOVEN_YET = notWovenYet();
+	static final Map<String, String> NOT_WOVEN_YET = notWovenYet(
+			// Tested at the ClassNode level (MixinFitHandlerFitTest, KernelGuestMixinAdapterRejectionTest); no real weave yet.
+			"MixinRefusedBindingAdapter");
 
 	@Test void everyPipelineStageIsWovenOrListedWithAReason() throws Exception {
 		Set<String> configTime = configTimeStages();

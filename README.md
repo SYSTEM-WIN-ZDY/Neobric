@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 **One Minecraft instance that runs Fabric mods, Forge mods and NeoForge mods at the same time.**
 
-Version 0.3.0 · Minecraft 26.2
+Version 0.3.17 · Minecraft 26.3
 
 ## What it does
 
@@ -50,7 +50,7 @@ Connector is mature and Neobric is not, so if Connector already runs the mods yo
 - **An internet connection**, and about 730 MB of free disk while it works (about 190 MB is kept
   afterwards).
 
-You do **not** need to install Minecraft 26.2 first. If you do not have it, the installer downloads it.
+You do **not** need to install Minecraft 26.3 first. If you do not have it, the installer downloads it.
 You also do **not** need Fabric, Forge or NeoForge, and you do not need to find any other files: the
 installer downloads and builds everything Neobric needs. Your mods still need their own prerequisites as
 usual, for example Fabric API for most Fabric mods.
@@ -63,9 +63,9 @@ usual, for example Fabric API for most Fabric mods.
 
    | You are on | Download |
    | --- | --- |
-   | Windows | `neobric-kernel-installer-0.3.0.jar` **and** `Neobric-Installer.bat` |
-   | macOS | `neobric-kernel-installer-0.3.0.jar` **and** `Neobric-Installer.command` |
-   | Linux | `neobric-kernel-installer-0.3.0.jar` (run it with `java -jar`) |
+   | Windows | `neobric-kernel-installer-0.3.17.jar` **and** `Neobric-Installer.bat` |
+   | macOS | `neobric-kernel-installer-0.3.17.jar` **and** `Neobric-Installer.command` |
+   | Linux | `neobric-kernel-installer-0.3.17.jar` (run it with `java -jar`) |
 
 3. **Double-click the `.bat` (Windows) or the `.command` (macOS).** It looks for Java, including the copy
    a launcher keeps in the usual Minecraft folder, and starts the installer with it. On some Windows PCs,
@@ -94,17 +94,17 @@ usual, for example Fabric API for most Fabric mods.
    cannot legally be handed out ready-made. Stay connected while it runs. Installing again later reuses
    what is already on disk and is quick.
 
-6. **Open your launcher.** A new version called **`26.2-neobric`** is in the list. Start it like any
+6. **Open your launcher.** A new version called **`26.3-neobric`** is in the list. Start it like any
    other version. PCL2 shows it as a Fabric version; that is expected (see the next section).
 
    The installer does not add it to the official Minecraft Launcher's list of installations. There you
-   would probably have to create a new installation and pick `26.2-neobric` yourself.
+   would probably have to create a new installation and pick `26.3-neobric` yourself.
 
 > Want to check your computer before you press Install? Run this in the folder with the jar. It only
 > looks, and writes nothing:
 >
 > ```bash
-> java -jar neobric-kernel-installer-0.3.0.jar --doctor
+> java -jar neobric-kernel-installer-0.3.17.jar --doctor
 > ```
 
 ### Where to put mods
@@ -113,14 +113,14 @@ usual, for example Fabric API for most Fabric mods.
 your launcher, not on Neobric:
 
 - If your launcher keeps each version separate (often called version isolation; PCL2 and HMCL can do
-  this): `.minecraft/versions/26.2-neobric/mods/`
+  this): `.minecraft/versions/26.3-neobric/mods/`
 - Otherwise the shared `.minecraft/mods/` in the Game directory you chose. Every version that does not keep
   its own folder uses this one, so Neobric will also try to load any mods already in it.
 
 The installer lists both locations when it finishes. Check your launcher's settings to work out which
 one it uses.
 
-Your launcher may call `26.2-neobric` a Fabric version. That is intentional: during testing, I found
+Your launcher may call `26.3-neobric` a Fabric version. That is intentional: during testing, I found
 that some launchers, such as PCL2, did not offer their built-in mod installation feature for vanilla
 Minecraft versions. Neobric identifies itself as a modded version so that feature is available.
 
@@ -166,7 +166,7 @@ Something else? You can report it [here](https://github.com/Ray-T-r/Minecraft-Ne
 The first install after updating from 0.2.0 builds Neobric's game files again, so it takes several minutes
 once more.
 
-**To uninstall**, delete `.minecraft/versions/26.2-neobric/`. If your launcher keeps each version
+**To uninstall**, delete `.minecraft/versions/26.3-neobric/`. If your launcher keeps each version
 separate, that folder also holds this version's mods, worlds and settings, so first copy out anything you
 want to keep. To get the disk space back as well, also delete `.minecraft/.neobric-build/` and
 `.minecraft/libraries/net/neobric/`.

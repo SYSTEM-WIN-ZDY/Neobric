@@ -70,7 +70,7 @@ class InstalledCarrierPackIdTest {
 			assertEquals(KernelDataPacks.NEO_CARRIER_ID, KernelDataPacks.carrierPackId(carrier(name)),
 					"the NeoForge carrier installed as " + name);
 		}
-		assertEquals("neoforge-runtime-26.2.0.93.jar", installed, "the name this installer writes today");
+		assertEquals("neoforge-runtime-26.3.0.118.jar", installed, "the name this installer writes today");
 	}
 
 	private static String constant(Path source, String name) throws Exception {

@@ -1,6 +1,8 @@
 /* Copyright 2026 The Neobric Project. Licensed under the Apache License, Version 2.0. */
 package net.neobric.kernel.ui;
 
+import net.neobric.kernel.util.Caught;
+
 /**
  * Whether this JVM can draw the forked confirmation window, without ever throwing when java.desktop is absent.
  *
@@ -18,6 +20,7 @@ public final class AwtProbe {
 		try {
 			return java.awt.GraphicsEnvironment.isHeadless();
 		} catch (Throwable absent) {
+			Caught.expected(absent);
 			return true;
 		}
 	}
@@ -32,6 +35,7 @@ public final class AwtProbe {
 		try {
 			return net.neobric.kernel.boot.MacAwtBootstrap.usesHeadlessFonts();
 		} catch (Throwable absent) {
+			Caught.expected(absent);
 			return false;
 		}
 	}

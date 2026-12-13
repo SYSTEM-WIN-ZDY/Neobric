@@ -81,8 +81,9 @@ class BiomeInfoRebaseInjectorExecutionTest {
 					import net.minecraft.world.level.biome.BiomeSpecialEffects;
 
 					public class ModifiableBiomeInfo {
-						public record BiomeInfo(Biome.ClimateSettings climateSettings, BiomeSpecialEffects effects,
-								Object generationSettings, Object mobSpawnSettings) {
+						// 26.3's order: (climate, attributes, effects, generation); mobSpawnSettings became attributes().
+						public record BiomeInfo(Biome.ClimateSettings climateSettings, Object attributes, BiomeSpecialEffects effects,
+								Object generationSettings) {
 						}
 
 						private final BiomeInfo originalBiomeInfo;
@@ -123,15 +124,15 @@ class BiomeInfoRebaseInjectorExecutionTest {
 		Object effects = InjectorExecution.construct(loader.loadClass("net.minecraft.world.level.biome.BiomeSpecialEffects"), 0xC0D8FF);
 		Object biome = InjectorExecution.construct(loader.loadClass(BIOME), temperate, effects);
 		Class<?> infoType = loader.loadClass(INFO + "$BiomeInfo");
-		Object original = InjectorExecution.construct(infoType, temperate, effects, "features", "spawns");
+		Object original = InjectorExecution.construct(infoType, temperate, "attributes", effects, "features");
 		InjectorExecution.invoke(biome, "replaceClimate", InjectorExecution.construct(climate, 0.8f, 0.9f));
 
 		Object holder = InjectorExecution.construct(loader.loadClass("net.minecraft.core.Holder$Direct"), biome, "minecraft:plains");
 		UnaryOperator<Object> fog = info -> {
 			try {
 				return InjectorExecution.construct(infoType, InjectorExecution.invoke(info, "climateSettings"),
-						InjectorExecution.construct(effects.getClass(), 0x101010), InjectorExecution.invoke(info, "generationSettings"),
-						InjectorExecution.invoke(info, "mobSpawnSettings"));
+						InjectorExecution.invoke(info, "attributes"),
+						InjectorExecution.construct(effects.getClass(), 0x101010), InjectorExecution.invoke(info, "generationSettings"));
 			} catch (Throwable failed) {
 				throw new AssertionError(failed);
 			}
@@ -152,11 +153,11 @@ class BiomeInfoRebaseInjectorExecutionTest {
 		ClassLoader loader = InjectorExecution.load(classes);
 		assertEquals("", InjectorExecution.verify(rebased, loader));
 
-		assertEquals("BiomeInfo[climateSettings=ClimateSettings[temperature=0.8, downfall=0.9], "
-				+ "effects=BiomeSpecialEffects[fogColor=1052688], generationSettings=features, mobSpawnSettings=spawns]",
+		assertEquals("BiomeInfo[climateSettings=ClimateSettings[temperature=0.8, downfall=0.9], attributes=attributes, "
+				+ "effects=BiomeSpecialEffects[fogColor=1052688], generationSettings=features]",
 				String.valueOf(modified(loader)), "the Fabric mod's rain survives, and NeoForge's fog applies on top");
-		assertEquals("BiomeInfo[climateSettings=ClimateSettings[temperature=0.8, downfall=0.4], "
-				+ "effects=BiomeSpecialEffects[fogColor=1052688], generationSettings=features, mobSpawnSettings=spawns]",
+		assertEquals("BiomeInfo[climateSettings=ClimateSettings[temperature=0.8, downfall=0.4], attributes=attributes, "
+				+ "effects=BiomeSpecialEffects[fogColor=1052688], generationSettings=features]",
 				String.valueOf(modified(InjectorExecution.load(original))),
 				"premise: as merged, the pass starts from the constructor's climate and the rain is gone");
 		assertSame(rebased, InjectorExecution.transform(new BiomeInfoRebaseInjector(), INFO, rebased, EnvType.SERVER),

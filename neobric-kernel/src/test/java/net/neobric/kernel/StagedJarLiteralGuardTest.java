@@ -424,7 +424,7 @@ class StagedJarLiteralGuardTest {
 		assertEquals(1, spellings(code("Path p = staged(" + q + "neoforge-runtime" + q + ", " + q + "neoforge-runtime.jar" + q + ");")).size());
 		assertEquals(1, spellings(code("Path p = staged(" + q + "neoforge-runtime" + q + ",\n\t\t" + q + "neoforge-runtime.jar" + q + ");")).size(),
 				"split across lines");
-		assertEquals(1, spellings(code("root.resolve(" + q + "run/neoforge-patched" + q + ").resolve(" + q + "patched-mc-neoforge-26.2.jar" + q + ");")).size());
+		assertEquals(1, spellings(code("root.resolve(" + q + "run/neoforge-patched" + q + ").resolve(" + q + "patched-mc-neoforge-26.3.jar" + q + ");")).size());
 		assertEquals(1, spellings(code("NEO = patched(Path.of(TestFixtures.BASE_JAR).getFileName().toString(), " + q + "neoforge-patched" + q + ");")).size(),
 				"a directory re-spelled beside the constant that names it, after it");
 		assertEquals(1, spellings(code("stagedRoot().resolve(" + q + "neoforge-patched" + q + ")\n\t.resolve(Path.of(TestFixtures.BASE_JAR).getFileName());")).size(),

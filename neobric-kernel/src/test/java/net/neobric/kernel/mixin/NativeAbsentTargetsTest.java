@@ -167,9 +167,9 @@ class NativeAbsentTargetsTest {
 	/** The game each platform's rows describe, as the shipped table records it; the cases below stand on it. */
 	@Test void theShippedTableNamesTheGameEachPlatformsRowsDescribe() {
 		NativeAbsentTargets.Table table = NativeAbsentTargets.shipped();
-		assertEquals(Map.of("minecraft", "26.2"), table.of(Ecosystem.FABRIC).versions());
+		assertEquals(Map.of("minecraft", "26.3"), table.of(Ecosystem.FABRIC).versions());
 
-		assertEquals(Map.of("minecraft", "26.2", "neoforge", "26.2.0.93"), table.of(Ecosystem.NEOFORGE).versions());
+		assertEquals(Map.of("minecraft", "26.3", "neoforge", "26.3.0.118"), table.of(Ecosystem.NEOFORGE).versions());
 	}
 
 	/**
@@ -182,20 +182,20 @@ class NativeAbsentTargetsTest {
 		record Case(Ecosystem platform, UnifiedDependency requires, boolean kept) {
 		}
 		List<Case> cases = List.of(
-				new Case(Ecosystem.FABRIC, required("minecraft", "26.2"), true),
-				new Case(Ecosystem.FABRIC, required("minecraft", "~26.2"), true),
-				new Case(Ecosystem.FABRIC, required("minecraft", ">=26.2-alpha.1 <26.3"), true),
+				new Case(Ecosystem.FABRIC, required("minecraft", "26.3"), true),
+				new Case(Ecosystem.FABRIC, required("minecraft", "~26.3"), true),
+				new Case(Ecosystem.FABRIC, required("minecraft", ">=26.3-alpha.1 <26.4"), true),
 				new Case(Ecosystem.FABRIC, required("fabricloader", ">=0.99"), true),
-				new Case(Ecosystem.FABRIC, new UnifiedDependency("minecraft", ">=26.3", false), true),
-				new Case(Ecosystem.FABRIC, required("minecraft", ">=26.3"), false),
-				new Case(Ecosystem.FABRIC, required("minecraft", "26.1.x"), false),
+				new Case(Ecosystem.FABRIC, new UnifiedDependency("minecraft", ">=26.4", false), true),
+				new Case(Ecosystem.FABRIC, required("minecraft", ">=26.4"), false),
+				new Case(Ecosystem.FABRIC, required("minecraft", "26.2.x"), false),
 				new Case(Ecosystem.FABRIC, required("minecraft", "?!"), false),
-				new Case(Ecosystem.NEOFORGE, required("minecraft", ">=26.2 <26.3"), true),
+				new Case(Ecosystem.NEOFORGE, required("minecraft", ">=26.3 <26.4"), true),
 				new Case(Ecosystem.NEOFORGE, required("forge", ">=99"), true),
-				new Case(Ecosystem.NEOFORGE, required("minecraft", "=26.3"), false),
-				new Case(Ecosystem.NEOFORGE, required("neoforge", ">=26.2.0.80"), true),
-				new Case(Ecosystem.NEOFORGE, required("NeoForge", ">=26.2.0.94"), false),
-				new Case(Ecosystem.NEOFORGE, required("minecraft", ">=26.3"), false));
+				new Case(Ecosystem.NEOFORGE, required("minecraft", "=26.4"), false),
+				new Case(Ecosystem.NEOFORGE, required("neoforge", ">=26.3.0.100"), true),
+				new Case(Ecosystem.NEOFORGE, required("NeoForge", ">=26.3.0.200"), false),
+				new Case(Ecosystem.NEOFORGE, required("minecraft", ">=26.4"), false));
 		List<String> wrong = new java.util.ArrayList<>();
 		for (Case one : cases) {
 			clean();

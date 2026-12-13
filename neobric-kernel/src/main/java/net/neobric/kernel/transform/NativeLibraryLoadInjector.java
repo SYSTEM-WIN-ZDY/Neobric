@@ -3,6 +3,7 @@ package net.neobric.kernel.transform;
 
 import java.util.List;
 
+import net.neobric.kernel.util.Caught;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
@@ -58,7 +59,7 @@ public final class NativeLibraryLoadInjector implements ClassTransformer {
 		ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_FRAMES) {
 			@Override protected String getCommonSuperClass(String type1, String type2) {
 				try { return super.getCommonSuperClass(type1, type2); }
-				catch (Throwable unavailable) { return "java/lang/Object"; }
+				catch (Throwable unavailable) { Caught.expected(unavailable); return "java/lang/Object"; }
 			}
 		};
 		node.accept(writer);

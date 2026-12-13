@@ -74,6 +74,7 @@ import net.neobric.api.CompatibilityFindings;
 import net.neobric.api.FailureReason;
 import net.neobric.api.ModCatalog;
 import net.neobric.kernel.ui.ModListRows;
+import net.neobric.kernel.util.Caught;
 import net.neoforged.neoforge.client.gui.widget.BackgroundWithPipingWidget;
 import net.neoforged.neoforge.client.gui.widget.ResizableTextureImageWidget;
 import net.neoforged.neoforge.client.gui.widget.SolidColorWidget;
@@ -159,11 +160,11 @@ public final class KernelModListScreen extends Screen {
 		try {
 			Class.forName("com.mojang.blaze3d.Blaze3D").getMethod("openPath", Path.class).invoke(null, path);
 			return;
-		} catch (Throwable ignored) { }
+		} catch (Throwable notThisVersion) { Caught.expected(notThisVersion); }
 		try {
 			Object platform = Class.forName("net.minecraft.util.Util").getMethod("getPlatform").invoke(null);
 			platform.getClass().getMethod("openPath", Path.class).invoke(platform, path);
-		} catch (Throwable ignored) { }
+		} catch (Throwable notThisVersion) { Caught.expected(notThisVersion); }
 	}
 
 	/** Display-only copy of a catalogue row. */
@@ -365,6 +366,7 @@ public final class KernelModListScreen extends Screen {
 				textures.register(sprite, new DynamicTexture(sprite::toString, image));
 				return new ImageData(sprite, image.getWidth(), image.getHeight());
 			} catch (IOException unreadable) {
+				Caught.expected(unreadable);
 				return null;
 			}
 		}
@@ -381,19 +383,21 @@ public final class KernelModListScreen extends Screen {
 			candidates.add(Identifier.fromNamespaceAndPath(modId, base));
 			candidates.add(Identifier.fromNamespaceAndPath(modId, "icon.png"));
 		} catch (RuntimeException badPath) {
+			Caught.expected(badPath);
 			return null;
 		}
 		Identifier found = null;
 		InputStream stream = null;
 		for (Identifier id : candidates) {
 			Optional<Resource> probe = this.minecraft.getResourceManager().getResource(id);
-			if (probe.isPresent()) { found = id; try { stream = probe.get().open(); } catch (IOException e) { stream = null; } break; }
+			if (probe.isPresent()) { found = id; try { stream = probe.get().open(); } catch (IOException e) { Caught.expected(e); stream = null; } break; }
 		}
 		if (stream == null) return null;
 		final NativeImage image;
 		try {
 			image = NativeImage.read(stream);
 		} catch (IOException e) {
+			Caught.expected(e);
 			return null;
 		}
 		TextureManager textures = this.minecraft.getTextureManager();
