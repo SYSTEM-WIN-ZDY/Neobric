@@ -5,7 +5,7 @@
     "loader": "Neobric",
     "installer": "kernel-installer.jar",
     "assets": {
-        "kernel-installer.jar": "https://github.com/SYSTEM-WIN-ZDY/Neobric/releases/download/mc-26.3/0.3.17-kernel-installer.jar",
+        "kernel-installer.jar": "https://github.com/SYSTEM-WIN-ZDY/Neobric/releases/download/mc-26.3/neobric-kernel-installer-0.3.17.jar",
         "patched-mc-neoforge-26.3.jar": "https://github.com/SYSTEM-WIN-ZDY/Neobric/releases/download/mc-26.3/0.3.17-patched-mc-neoforge-26.3.jar",
         "neoforge-runtime.jar": "https://github.com/SYSTEM-WIN-ZDY/Neobric/releases/download/mc-26.3/0.3.17-neoforge-runtime.jar",
         "vanilla-reference-26.3.jar": "https://github.com/SYSTEM-WIN-ZDY/Neobric/releases/download/mc-26.3/0.3.17-vanilla-reference-26.3.jar"

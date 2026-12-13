@@ -247,7 +247,7 @@ tasks.register('syncVersionManifest') {
 			loader: 'Neobric',
 			installer: 'kernel-installer.jar',
 			assets: [
-				'kernel-installer.jar'                          : base + 'kernel-installer.jar',
+				'kernel-installer.jar'                          : "https://github.com/SYSTEM-WIN-ZDY/Neobric/releases/download/mc-${supportedMc}/neobric-kernel-installer-${loaderVersion}.jar",
 				"patched-mc-neoforge-${supportedMc}.jar"        : base + "patched-mc-neoforge-${supportedMc}.jar",
 				'neoforge-runtime.jar'                          : base + 'neoforge-runtime.jar',
 				"vanilla-reference-${supportedMc}.jar"          : base + "vanilla-reference-${supportedMc}.jar",
