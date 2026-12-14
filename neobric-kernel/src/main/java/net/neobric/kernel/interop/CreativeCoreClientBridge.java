@@ -41,6 +41,7 @@ public final class CreativeCoreClientBridge {
 			Object loader = core.getMethod("loader").invoke(null);
 			if (loader == null || !loader.getClass().getName().endsWith("CreativeFabricLoader")) return;
 		} catch (ClassNotFoundException | NoSuchMethodException absent) {
+			Caught.expected(absent);
 			return;
 		} catch (Throwable t) {
 			Caught.warn(t, "[Neobric/CreativeCore] could not identify the active loader — skipping client bridge");
@@ -51,12 +52,14 @@ public final class CreativeCoreClientBridge {
 		try {
 			clientLoader = Class.forName("team.creative.creativecore.client.ClientLoader", false, cl);
 		} catch (ClassNotFoundException absent) {
+			Caught.expected(absent);
 			return;
 		}
 		java.lang.reflect.Method init;
 		try {
 			init = clientLoader.getMethod("onInitializeClient");
 		} catch (NoSuchMethodException absent) {
+			Caught.expected(absent);
 			return;
 		}
 		for (Object instance : KernelModLoader.instances()) {

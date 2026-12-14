@@ -1,6 +1,6 @@
 {
     "neobric.screen.mods.title": "模组",
-    "neobric.screen.mods.failed_count": "！{0}",
+    "neobric.screen.mods.failed_count": "！%s",
     "neobric.screen.mods.failed": "！",
     "neobric.screen.mods.failed.desc": "此模组未能完成加载",
     "neobric.screen.mods.degraded.desc": "此模组部分功能未运行",
@@ -8,11 +8,11 @@
     "neobric.screen.mods.group": "分组",
     "neobric.screen.mods.carried": "（内置）",
     "neobric.screen.mods.origin.game": "游戏本体。",
-    "neobric.screen.mods.origin.platform": "{0} 自带的组件。",
-    "neobric.screen.mods.origin.bundled": "内置于 {0}；{1}。",
-    "neobric.screen.mods.origin.unknown": "内置于其它模组；{0}。",
+    "neobric.screen.mods.origin.platform": "%s 自带的组件。",
+    "neobric.screen.mods.origin.bundled": "内置于 %1$s；%2$s。",
+    "neobric.screen.mods.origin.unknown": "内置于其它模组；%s。",
     "neobric.screen.mods.failure_title": "注入失败",
     "neobric.screen.mods.continue": "继续",
     "neobric.screen.mods.quit": "退出",
-    "neobric.screen.mods.loader": "加载器：{0}"
+    "neobric.screen.mods.loader": "加载器：%s"
 }

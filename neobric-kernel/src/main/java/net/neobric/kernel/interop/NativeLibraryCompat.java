@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import net.neobric.kernel.util.Caught;
 import net.neobric.kernel.util.NeobricLog;
 
 /**
@@ -63,7 +64,7 @@ public final class NativeLibraryCompat {
 		try {
 			if (path != null && !path.isEmpty()) PATCHED.set(patch(Path.of(path)));
 		} catch (IOException | RuntimeException unpatchable) {
-			NeobricLog.warn("[Neobric/Native] could not patch %s: %s", path, unpatchable);
+			Caught.warn(unpatchable, "[Neobric/Native] could not patch %s", path);
 		}
 		return path;
 	}
@@ -95,7 +96,7 @@ public final class NativeLibraryCompat {
 				}
 			}
 		} catch (IOException | RuntimeException unpatchable) {
-			NeobricLog.warn("[Neobric/Native] could not patch library %s: %s", name, unpatchable);
+			Caught.warn(unpatchable, "[Neobric/Native] could not patch library %s", name);
 		}
 		return name;
 	}

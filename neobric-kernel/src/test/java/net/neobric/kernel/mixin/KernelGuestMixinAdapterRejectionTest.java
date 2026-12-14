@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
 import org.objectweb.asm.ClassWriter;
@@ -55,12 +56,24 @@ class KernelGuestMixinAdapterRejectionTest {
 	private static final String CI = "Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;";
 	private static final String TARGET = "net/minecraft/world/RejectionTarget";
 
+	/**
+	 * The rejection these tests are about is the raw Mixin refusal: a name-only selector binds a method the handler
+	 * was not written for, and Mixin would throw "Invalid descriptor". {@link MixinRefusedBindingAdapter} is a higher
+	 * layer that rewrites such a handler into the bound method's shape when it can prove the rewrite, so with it on
+	 * (its default) the refused-binding check already answers "handled" and the pruner has nothing to take out. Turn
+	 * it off so the pruner's own paths are what is under test.
+	 */
+	@BeforeEach void disableAdapter() {
+		System.setProperty(MixinRefusedBindingAdapter.PROPERTY, "off");
+	}
+
 	@AfterEach void reset() {
 		NeobricMixinService.setGuestConfigs(List.of());
 		ForeignMixinTargets.reset();
 		System.clearProperty(GuestInjectorPruner.PROPERTY);
 		System.clearProperty(GuestInjectorPruner.REFUSED_PROPERTY);
 		System.clearProperty("neobric.suppressMixins");
+		System.clearProperty(MixinRefusedBindingAdapter.PROPERTY);
 		GuestInjectorPruner.forgetRefused();
 		MixinCompatibility.reset();
 		CompatibilityFindings.reset();

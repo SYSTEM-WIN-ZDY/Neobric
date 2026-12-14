@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.function.Function;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
 import org.objectweb.asm.ClassReader;
@@ -60,10 +61,21 @@ class MixinFitHandlerFitTest {
 	private static final String CIR = "Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;";
 	private static final String STRING = "Ljava/lang/String;";
 
+	/**
+	 * This class tests the refusal primitive: a name-only selector that binds a method the handler was not written
+	 * for is a miss. {@link MixinRefusedBindingAdapter} is a higher layer that rewrites such a handler into the bound
+	 * method's shape when it can prove the rewrite, so with it on (its default) the primitive never reports a refusal
+	 * for a shape the adapter can hand over. Turn it off here so the primitive is what is under test.
+	 */
+	@BeforeEach void disableAdapter() {
+		System.setProperty(MixinRefusedBindingAdapter.PROPERTY, "off");
+	}
+
 	@AfterEach void reset() {
 		System.clearProperty(MixinFit.HANDLER_FIT_PROPERTY);
 		System.clearProperty(MixinFit.REJECTION_POINT_PROPERTY);
 		System.clearProperty(MixinOverloadPin.PROPERTY);
+		System.clearProperty(MixinRefusedBindingAdapter.PROPERTY);
 		MixinStubRebind.forget();
 	}
 

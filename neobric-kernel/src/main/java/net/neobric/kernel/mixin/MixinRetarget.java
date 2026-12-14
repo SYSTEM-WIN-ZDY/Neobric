@@ -520,6 +520,7 @@ public final class MixinRetarget {
 			copy.accept(writer);
 			return MixinFit.evaluate(writer.toByteArray(), resolver).hardUnresolved() == 0;
 		} catch (RuntimeException | LinkageError declined) {
+			Caught.expected(declined);
 			return false;
 		}
 	}

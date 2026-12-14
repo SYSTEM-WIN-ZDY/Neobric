@@ -18,6 +18,7 @@ public final class ZipAccess {
 		try (ZipFile zip = new ZipFile(jar.toFile())) {
 			return zip.getEntry(entry) != null;
 		} catch (Throwable unreadable) {
+			Caught.expected(unreadable);
 			return false;
 		}
 	}
@@ -28,6 +29,7 @@ public final class ZipAccess {
 		try (ZipFile zip = new ZipFile(jar.toFile())) {
 			return zip.stream().anyMatch(e -> !e.isDirectory() && e.getName().startsWith(prefix));
 		} catch (Throwable unreadable) {
+			Caught.expected(unreadable);
 			return false;
 		}
 	}
