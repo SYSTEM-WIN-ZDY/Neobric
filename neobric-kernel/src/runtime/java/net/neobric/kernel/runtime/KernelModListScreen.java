@@ -30,16 +30,15 @@ import java.util.function.Consumer;
 import java.nio.file.Path;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractStringWidget;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.FocusableTextWidget;
-import net.minecraft.client.gui.components.ImageWidget;
 import net.minecraft.client.gui.components.MultiLineTextWidget;
 import net.minecraft.client.gui.components.ObjectSelectionList;
 import net.minecraft.client.gui.components.ScrollableLayout;
@@ -52,10 +51,10 @@ import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
 import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.layouts.LinearLayout.Orientation;
 import net.minecraft.client.gui.layouts.SpacerElement;
+import net.minecraft.client.gui.narration.NarratedElementType;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.ClickEvent;
@@ -67,7 +66,6 @@ import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
-import net.minecraft.util.ARGB;
 import net.minecraft.network.chat.TextColor;
 import net.neobric.api.CompatibilityFinding;
 import net.neobric.api.CompatibilityFindings;
@@ -75,9 +73,6 @@ import net.neobric.api.FailureReason;
 import net.neobric.api.ModCatalog;
 import net.neobric.kernel.ui.ModListRows;
 import net.neobric.kernel.util.Caught;
-import net.neoforged.neoforge.client.gui.widget.BackgroundWithPipingWidget;
-import net.neoforged.neoforge.client.gui.widget.ResizableTextureImageWidget;
-import net.neoforged.neoforge.client.gui.widget.SolidColorWidget;
 
 /**
  * The Mods screen for an instance that runs several loaders, laid out exactly like NeoForge's own Mods screen:
@@ -91,7 +86,6 @@ public final class KernelModListScreen extends Screen {
 	private static final int SIDEBAR_CONTROLS_HEIGHT = Button.DEFAULT_HEIGHT;
 	private static final int SIDEBAR_MODS_LIST_WIDTH = 150;
 	private static final int INFO_PANEL_WIDTH = 250;
-	private static final int INFO_PANEL_FRAME_PADDING = 2;
 	private static final int ICON_SIZE = 24;
 	private static final int MAIN_PADDING = 4;
 	private static final int BUTTON_PANEL_HEIGHT = 26;
@@ -175,10 +169,12 @@ public final class KernelModListScreen extends Screen {
 	protected void init() {
 		super.init();
 		framesDrawn = 0;
-		this.layout = new HeaderAndFooterLayout(this, 8, 38);
+		this.layout = new HeaderAndFooterLayout(this, 33, 40);
+		// The title, drawn where vanilla puts it: centred in the header, above its own separator.
+		this.layout.addTitleHeader(this.title, this.font);
 
 		final LinearLayout footer = this.layout.addToFooter(new LinearLayout(0, 0, Orientation.HORIZONTAL));
-		footer.spacing(4).defaultCellSetting().paddingTop(5);
+		footer.spacing(8).defaultCellSetting().alignHorizontallyCenter().alignVerticallyBottom();
 		if (this.failures.isEmpty()) {
 			footer.addChild(Button.builder(Component.translatable("neoforge.screen.mods.button.open_folder"),
 					ignored -> openPath(net.neoforged.fml.loading.FMLPaths.MODSDIR.get())).build());
@@ -191,11 +187,10 @@ public final class KernelModListScreen extends Screen {
 					ignored -> KernelCompatibilityPrompts.answerFromScreen(this.minecraft, true)).build());
 		}
 
-		final GridLayout contentBase = this.layout.addToContents(new GridLayout()).columnSpacing(-3);
+		final GridLayout contentBase = this.layout.addToContents(new GridLayout()).columnSpacing(6);
 		contentBase.defaultCellSetting().alignVerticallyTop().alignHorizontallyCenter().padding(0);
 		final RowHelper helper = contentBase.createRowHelper(3);
-		final LinearLayout sidebar = helper.addChild(LinearLayout.vertical(),
-				helper.newCellSettings().paddingVertical(-INFO_PANEL_FRAME_PADDING));
+		final LinearLayout sidebar = helper.addChild(LinearLayout.vertical());
 		sidebar.spacing(6).defaultCellSetting().alignVerticallyTop();
 		final LinearLayout main = helper.addChild(LinearLayout.vertical(), 2);
 
@@ -348,6 +343,53 @@ public final class KernelModListScreen extends Screen {
 
 	private record ImageData(Identifier sprite, int width, int height) { }
 
+	/**
+	 * A thin horizontal rule in vanilla's own grey, drawn with a plain {@code fill} so the information panel needs
+	 * no NeoForge widget to separate the header from the description.
+	 */
+	private static final class Divider extends AbstractWidget {
+		private static final int COLOR = 0xFF8B8B8B;
+
+		Divider(int width, int height) {
+			super(0, 0, width, height, Component.empty());
+		}
+
+		@Override protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+			graphics.fill(this.getX(), this.getY(), this.getX() + this.getWidth(), this.getY() + this.getHeight(), COLOR);
+		}
+
+		@Override protected void updateWidgetNarration(NarrationElementOutput output) { }
+	}
+
+	/**
+	 * The information panel's backing plate: a translucent dark rectangle, the same tone vanilla puts behind a
+	 * list, painted with {@code fill} instead of NeoForge's framed {@code BackgroundWithPipingWidget}. It sits
+	 * behind the scrolling text, so a panel with no selection is still a clean empty box rather than bare backdrop.
+	 */
+	private static final class PanelBackground extends AbstractWidget {
+		private static final int FILL = 0x66000000;
+		private static final int BORDER = 0xFF000000;
+
+		PanelBackground(int width, int height) {
+			super(0, 0, width, height, Component.empty());
+		}
+
+		@Override protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+			int left = this.getX();
+			int top = this.getY();
+			int right = left + this.getWidth();
+			int bottom = top + this.getHeight();
+			graphics.fill(left, top, right, bottom, FILL);
+			// A one-pixel darker edge, as vanilla frames its own boxes.
+			graphics.fill(left, top, right, top + 1, BORDER);
+			graphics.fill(left, bottom - 1, right, bottom, BORDER);
+			graphics.fill(left, top, left + 1, bottom, BORDER);
+			graphics.fill(right - 1, top, right, bottom, BORDER);
+		}
+
+		@Override protected void updateWidgetNarration(NarrationElementOutput output) { }
+	}
+
 	/** Best-effort icon lookup; a mod without a reachable icon simply has none, as on NeoForge. */
 	private void openConfig(ModListRows.Row row) {
 		Screen screen = KernelModConfigScreens.open(row, this);
@@ -452,26 +494,45 @@ public final class KernelModListScreen extends Screen {
 
 			@Override
 			public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float a) {
-				int left = this.getContentX();
-				int top = this.getContentY();
+				final net.minecraft.client.gui.Font font = KernelModListScreen.this.font;
+				final Language language = Language.getInstance();
+				final int left = this.getContentX();
+				final int top = this.getContentY();
+				final int rowHeight = this.getContentHeight();
+				// The icon sits on the row's vertical centre; the two text lines sit together on it too, so a row with
+				// and a row without an icon read the same height.
 				int textLeft = left + 2;
 				if (this.iconData != null) {
-					graphics.blit(this.iconData.sprite(), left, top, left + ICON_SIZE, top + ICON_SIZE,
+					int iconTop = top + (rowHeight - ICON_SIZE) / 2;
+					graphics.blit(this.iconData.sprite(), left, iconTop, left + ICON_SIZE, iconTop + ICON_SIZE,
 							0.0F, 1.0F, 0.0F, 1.0F);
-					textLeft += ICON_SIZE + 4;
+					textLeft += ICON_SIZE + 5;
 				}
-				int maxWidth = ModsList.this.getRowWidth() - textLeft + left - 4;
-				top += 4;
-				final Language language = Language.getInstance();
-				FormattedText nameText = KernelModListScreen.this.font.ellipsize(Component.literal(this.display.name()), maxWidth);
-				graphics.text(KernelModListScreen.this.font, language.getVisualOrder(nameText), textLeft, top, 0xFFFFFFFF);
-				if (this.display.failed()) graphics.text(KernelModListScreen.this.font,
-						Component.translatable("neobric.screen.mods.failed").withStyle(ChatFormatting.RED),
-						textLeft + KernelModListScreen.this.font.width(nameText) + 2, top, 0xFFFF5555);
-				top += KernelModListScreen.this.font.lineHeight;
-				graphics.text(KernelModListScreen.this.font,
-						language.getVisualOrder(KernelModListScreen.this.font.ellipsize(Component.literal(this.display.version()), maxWidth)),
-						textLeft, top, 0xFF000000 + TextColor.GRAY.getValue());
+				// The failed marker is pinned to the row's right edge so it never rides over an ellipsized name.
+				int rightLimit = ModsList.this.getRowWidth() - 4;
+				int markerWidth = this.display.failed()
+						? font.width(Component.translatable("neobric.screen.mods.failed")) + 4 : 0;
+				int textRight = left + rightLimit - markerWidth;
+				int maxWidth = textRight - textLeft;
+
+				int lineOne = top + (rowHeight - font.lineHeight * 2) / 2;
+				FormattedText nameText = font.ellipsize(Component.literal(this.display.name())
+						.withStyle(ChatFormatting.BOLD), Math.max(1, maxWidth));
+				graphics.text(font, language.getVisualOrder(nameText), textLeft, lineOne, 0xFFFFFFFF);
+
+				int lineTwo = lineOne + font.lineHeight;
+				String version = this.display.version();
+				Component loaderName = this.display.loader();
+				FormattedText sub = font.ellipsize(
+						loaderName.getString().isEmpty() ? Component.literal(version)
+								: Component.literal(version + "  \u00b7  ").append(loaderName),
+						Math.max(1, maxWidth));
+				graphics.text(font, language.getVisualOrder(sub), textLeft, lineTwo, 0xFF000000 + TextColor.GRAY.getValue());
+
+				if (this.display.failed()) {
+					graphics.text(font, Component.translatable("neobric.screen.mods.failed").withStyle(ChatFormatting.RED),
+							left + rightLimit - markerWidth + 4, lineOne, 0xFFFF5555);
+				}
 			}
 		}
 	}
@@ -481,19 +542,17 @@ public final class KernelModListScreen extends Screen {
 		private final LinearLayout mainLayout;
 		private final FrameLayout contentFrame;
 		private final LinearLayout contentLayout;
-		private final ResizableTextureImageWidget bannerWidget;
 		private final MultiLineTextWidget displayNameWidget;
 		private final MultiLineTextWidget idAndVersionWidget;
 		private final MultiLineTextWidget loaderWidget;
 		private final MultiLineTextWidget licenseWidget;
 		private final MultiLineTextWidget authorsWidget;
 		private final MultiLineTextWidget descriptionWidget;
-		private final SolidColorWidget separator;
+		private final Divider separator;
 		private final Button homepageButton;
 		private final Button issuesButton;
 		private final Button configButton;
-		private final ImageWidget squirr;
-		private final BackgroundWithPipingWidget background;
+		private final PanelBackground background;
 		private final ScrollableLayout scrollable;
 		private ModsList.Entry selected;
 
@@ -503,12 +562,8 @@ public final class KernelModListScreen extends Screen {
 			this.mainLayout.defaultCellSetting().alignHorizontallyCenter();
 			this.contentFrame = this.mainLayout.addChild(new FrameLayout(width, height - BUTTON_PANEL_HEIGHT));
 			this.contentLayout = new LinearLayout(0, 0, Orientation.VERTICAL);
-			this.contentLayout.addChild(SpacerElement.width(width));
-
-			this.bannerWidget = this.contentLayout.addChild(new ResizableTextureImageWidget(0, 0, 0, 0,
-					MissingTextureAtlasSprite.getLocation(), 0, 0),
-					this.contentLayout.newCellSettings().paddingTop(INFO_PANEL_FRAME_PADDING).alignHorizontallyCenter());
-			this.bannerWidget.visible = false;
+			this.contentLayout.defaultCellSetting().paddingHorizontal(MAIN_PADDING + 2);
+			this.contentLayout.addChild(SpacerElement.width(contentWidth()));
 			this.contentLayout.addChild(SpacerElement.height(MAIN_PADDING));
 
 			this.displayNameWidget = buildTextWidget(this.contentLayout).setCentered(true);
@@ -519,27 +574,21 @@ public final class KernelModListScreen extends Screen {
 			this.licenseWidget = buildTextWidget(this.contentLayout);
 			this.authorsWidget = buildTextWidget(this.contentLayout);
 			this.separator = this.contentLayout.addChild(
-					new SolidColorWidget(width - 8, 1).setColor(ARGB.opaque(TextColor.GRAY.getValue())).calculateShadow(),
+					new Divider(contentWidth(), 1),
 					this.contentLayout.newCellSettings().paddingVertical(MAIN_PADDING).alignHorizontallyCenter());
 			this.descriptionWidget = buildTextWidget(this.contentLayout);
 
-			this.background = this.contentFrame.addChild(new BackgroundWithPipingWidget(KernelModListScreen.this.minecraft,
-					0, 0, INFO_PANEL_WIDTH + INFO_PANEL_FRAME_PADDING * 2,
-					height - BUTTON_PANEL_HEIGHT + INFO_PANEL_FRAME_PADDING * 2),
-					this.contentFrame.newChildLayoutSettings().padding(-INFO_PANEL_FRAME_PADDING));
+			// A plain, vanilla-dark panel behind the metadata, sized with the frame it fills.
+			this.background = this.contentFrame.addChild(new PanelBackground(width, height - BUTTON_PANEL_HEIGHT),
+					this.contentFrame.newChildLayoutSettings().alignVerticallyTop());
 			this.scrollable = this.contentFrame.addChild(new ScrollableLayout(KernelModListScreen.this.minecraft,
 					this.contentLayout, height - BUTTON_PANEL_HEIGHT),
 					this.contentFrame.newChildLayoutSettings().alignVerticallyTop());
-			this.squirr = this.contentFrame.addChild(ImageWidget.texture(32, 30,
-					Identifier.fromNamespaceAndPath("neoforge", "textures/gui/bigsquirr.png"), 32, 30),
-					this.contentFrame.newChildLayoutSettings().alignVerticallyBottom().alignHorizontallyRight()
-							.paddingRight(16).paddingBottom(-1));
-			this.squirr.visible = false;
 
 			EqualSpacingLayout buttons = this.mainLayout.addChild(
 					new EqualSpacingLayout(width, BUTTON_PANEL_HEIGHT, EqualSpacingLayout.Orientation.HORIZONTAL));
-			buttons.defaultChildLayoutSetting().alignVerticallyBottom().paddingHorizontal(-INFO_PANEL_FRAME_PADDING);
-			int buttonWidth = width / 3 - 1;
+			buttons.defaultChildLayoutSetting().alignVerticallyBottom().paddingHorizontal(2);
+			int buttonWidth = (width - 8) / 3;
 			this.homepageButton = buttons.addChild(Button.builder(
 					Component.translatable("neoforge.screen.mods.button.homepage"), ignored -> { }).size(buttonWidth, Button.DEFAULT_HEIGHT).build());
 			this.issuesButton = buttons.addChild(Button.builder(
@@ -558,11 +607,14 @@ public final class KernelModListScreen extends Screen {
 		private MultiLineTextWidget buildTextWidget(LinearLayout layout) {
 			MultiLineTextWidget widget = layout.addChild(FocusableTextWidget.builder(Component.empty(),
 					KernelModListScreen.this.font, 2).alwaysShowBorder(false)
-					.backgroundFill(FocusableTextWidget.BackgroundFill.NEVER).maxWidth(this.width).build()
+					.backgroundFill(FocusableTextWidget.BackgroundFill.NEVER).maxWidth(contentWidth()).build()
 					.setCentered(false));
 			widget.setComponentClickHandler(this::handleClickEvent);
 			return widget;
 		}
+
+		/** The usable text width: the panel minus the padding the content layout applies on both sides. */
+		private int contentWidth() { return this.width - 2 * (MAIN_PADDING + 2); }
 
 		private void handleClickEvent(Style style) {
 			ClickEvent event = style.getClickEvent();
@@ -654,15 +706,6 @@ public final class KernelModListScreen extends Screen {
 		@Override public void close() { this.reset(); }
 	}
 
-
-	private static String tagLabel(ModListRows.Row row) {
-		if (row.game()) return "Game";
-		if (row.family() == null) {
-			ModCatalog.Entry entry = row.entry();
-			return entry != null && entry.refused() ? entry.loaderName() : "Group";
-		}
-		return row.family().displayName();
-	}
 
 	private enum SortType {
 		A_TO_Z("neoforge.screen.mods.sort.a_to_z", list -> list.sort(Comparator.comparing(
