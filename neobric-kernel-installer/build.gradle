@@ -239,7 +239,12 @@ tasks.register('syncVersionManifest') {
 	inputs.file(file('../version.properties')).withPropertyName('versionProperties')
 	outputs.file(file('../version.json'))
 	doLast {
-		def base = "https://github.com/SYSTEM-WIN-ZDY/Neobric/releases/download/mc-${supportedMc}/${loaderVersion}-"
+		// The game artifacts (NeoForge's patched game, its runtime, the vanilla reference) are versioned by the
+		// release that first published them, not by this build's loader version: a loader-only bump ships a new
+		// installer but reuses the already-published game jars, so their URLs must keep naming the old version.
+		// Defaults to the loader version, so a full release (where everything is rebuilt) needs no extra key.
+		def gameVersion = versionProps.getProperty('game.artifact.version', loaderVersion).trim()
+		def base = "https://github.com/SYSTEM-WIN-ZDY/Neobric/releases/download/mc-${supportedMc}/${gameVersion}-"
 		def manifest = [
 			version: loaderVersion,
 			name: 'Neobric',
